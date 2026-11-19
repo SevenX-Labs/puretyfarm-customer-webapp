@@ -74,6 +74,7 @@ export const paymentsApi = {
       {
         amount: Math.round(payload.amount),
         paymentMethod: payload.paymentMethod,
+        ...(payload.quoteId ? { quoteId: payload.quoteId } : {}),
       },
       {
         headers: {
@@ -90,12 +91,13 @@ export const paymentsApi = {
    */
   async initiateOnlineTopup(
     amountPaise: number,
-    options?: { autoRedirect?: boolean; idempotencyKey?: string }
+    options?: { autoRedirect?: boolean; idempotencyKey?: string; quoteId?: string }
   ): Promise<CreatePaymentOnlineResponse> {
     const res = (await this.createPayment(
       {
         amount: amountPaise,
         paymentMethod: "ONLINE",
+        quoteId: options?.quoteId,
       },
       options?.idempotencyKey
     )) as CreatePaymentOnlineResponse;

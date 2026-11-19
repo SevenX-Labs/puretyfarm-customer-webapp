@@ -539,6 +539,7 @@ export function useOnboardingFlow() {
 
       const res = await paymentsApi.initiateOnlineTopup(shortfall, {
         autoRedirect: true,
+        quoteId: pendingQuote.quoteId,
       });
 
       if (!res.checkout) {

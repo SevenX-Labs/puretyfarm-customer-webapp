@@ -107,6 +107,14 @@ export function PaymentResultView() {
         setPlanConfirmed(true);
       } catch (err: any) {
         console.warn("Auto-confirming plan quote error:", err);
+        const errMsg = err?.data?.message || err?.message || "";
+        const isAlreadyDone =
+          errMsg.includes("no longer pending") ||
+          errMsg.includes("already confirmed");
+        if (isAlreadyDone) {
+          window.sessionStorage.removeItem("purety_pending_plan_checkout");
+          window.localStorage.removeItem("purety_pending_plan_checkout");
+        }
         // If quote is already confirmed or per-delivery active, still display order confirmed
         setPlanOrderDetails({
           planName: pending.planName || "Purety Farm Milk Plan",

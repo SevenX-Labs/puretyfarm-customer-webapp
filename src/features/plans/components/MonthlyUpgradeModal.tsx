@@ -147,6 +147,7 @@ export function MonthlyUpgradeModal({
         const shortfallPaise = Math.round(shortfallRupees * 100);
         const res = await paymentsApi.initiateOnlineTopup(shortfallPaise, {
           autoRedirect: true,
+          quoteId: serverQuote.quoteId,
         });
 
         if (!res.checkout) {

@@ -86,6 +86,7 @@ export interface CashCollectionRecord {
 export interface CreatePaymentPayload {
   amount: number; // in paise
   paymentMethod: PaymentMethod;
+  quoteId?: string;
 }
 
 export interface CreatePaymentOnlineResponse {
