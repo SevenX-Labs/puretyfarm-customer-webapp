@@ -109,7 +109,12 @@ export function useOnboardingFlow() {
   });
 
   // Step 3: Plan selection state
-  const [selectedPlanId, setSelectedPlanId] = useState<"trial" | "monthly" | "single">("monthly");
+  const initialPlanParam = searchParams.get("plan");
+  const initialPlan =
+    initialPlanParam === "trial" || initialPlanParam === "single" || initialPlanParam === "monthly"
+      ? initialPlanParam
+      : "monthly";
+  const [selectedPlanId, setSelectedPlanId] = useState<"trial" | "monthly" | "single">(initialPlan);
   const [planSubmitting, setPlanSubmitting] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
 
@@ -198,6 +203,7 @@ export function useOnboardingFlow() {
       );
       const hasAddress = Boolean(addresses && addresses.length > 0);
       const requestedStep = searchParams.get("step");
+      const requestedPlan = searchParams.get("plan");
 
       // If user profile setup is not completed, lock to Step 1 and NEVER redirect to /account
       if (!hasProfile) {
@@ -206,8 +212,8 @@ export function useOnboardingFlow() {
         return;
       }
 
-      // Only redirect to /account if onboarding is truly COMPLETE
-      if (user.onboardingStep === "complete") {
+      // Only redirect to /account if onboarding is truly COMPLETE and user didn't request a step or plan
+      if (user.onboardingStep === "complete" && !requestedStep && !requestedPlan) {
         router.replace("/account");
         return;
       }
@@ -218,6 +224,9 @@ export function useOnboardingFlow() {
       } else {
         // Profile and delivery address exist; user must complete plan & payment
         setMaxAllowedStep(4);
+        if (requestedPlan === "trial" || requestedPlan === "monthly" || requestedPlan === "single") {
+          setSelectedPlanId(requestedPlan);
+        }
         if (requestedStep === "4") {
           setCurrentStep(4);
         } else {
@@ -238,6 +247,21 @@ export function useOnboardingFlow() {
   useEffect(() => {
     initUserData();
   }, [initUserData]);
+
+  // Synchronize URL search params (step & plan) whenever searchParams changes
+  useEffect(() => {
+    const requestedPlan = searchParams.get("plan");
+    if (requestedPlan === "trial" || requestedPlan === "monthly" || requestedPlan === "single") {
+      setSelectedPlanId(requestedPlan);
+    }
+    const requestedStep = searchParams.get("step");
+    if (requestedStep === "1" || requestedStep === "2" || requestedStep === "3" || requestedStep === "4") {
+      const stepNum = Number(requestedStep) as StepKey;
+      if (stepNum <= maxAllowedStep) {
+        setCurrentStep(stepNum);
+      }
+    }
+  }, [searchParams, maxAllowedStep]);
 
   // Navigate explicitly between unlocked steps
   const handleGoToStep = useCallback((stepNum: StepKey) => {

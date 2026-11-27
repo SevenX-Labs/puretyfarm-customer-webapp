@@ -32,7 +32,11 @@ const nextConfig: NextConfig = {
         destination: "/terms-and-conditions",
         permanent: true,
       },
-
+      {
+        source: "/onboarding/plan",
+        destination: "/onboarding?step=3",
+        permanent: false,
+      },
     ];
   },
   async rewrites() {

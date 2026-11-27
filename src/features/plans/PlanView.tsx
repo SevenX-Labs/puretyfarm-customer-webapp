@@ -1052,7 +1052,7 @@ export function PlanView() {
                       Currently Unavailable
                     </button>
                   ) : (
-                    <PfButton href="/onboarding/plan" variant="secondary" className="w-full justify-center">
+                    <PfButton href="/onboarding?step=3&plan=trial" variant="secondary" className="w-full justify-center">
                       Select 7-Day Trial
                     </PfButton>
                   )}
@@ -1150,10 +1150,15 @@ export function PlanView() {
                     <PfButton onClick={openUpgradeModal} variant="secondary" className="w-full justify-center">
                       Modify Subscription
                     </PfButton>
-                  ) : (
+                  ) : activePlan ? (
                     <PfButton onClick={openUpgradeModal} variant="primary" className="w-full justify-center">
                       <Sparkles size={14} />
                       Upgrade to Monthly
+                    </PfButton>
+                  ) : (
+                    <PfButton href="/onboarding?step=3&plan=monthly" variant="primary" className="w-full justify-center">
+                      <Sparkles size={14} />
+                      Select Monthly Plan
                     </PfButton>
                   )}
                 </div>
@@ -1297,7 +1302,7 @@ export function PlanView() {
                       Currently Unavailable
                     </button>
                   ) : (
-                    <PfButton href="/onboarding/plan" variant="secondary" className="w-full justify-center">
+                    <PfButton href="/onboarding?step=3&plan=single" variant="secondary" className="w-full justify-center">
                       Order Sample Bottle
                     </PfButton>
                   )}
