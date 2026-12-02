@@ -332,6 +332,71 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             </div>
           )}
 
+          {/* Live Delivery Status Tracker (updates automatically via real-time sync) */}
+          {!["CANCELLED", "FAILED"].includes(order.status) && (
+            <div className="bg-white rounded-3xl border border-[#E8DFD4] p-4 sm:p-5 shadow-2xs no-print">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <Truck size={16} className="text-[#5C1B13]" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#1A1008]">
+                    Live Delivery Status
+                  </span>
+                </div>
+                <PfBadge tone={statusTone(order.status)} dot>
+                  {statusLabel(order.status)}
+                </PfBadge>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {[
+                  { key: "CONFIRMED", label: "Confirmed" },
+                  { key: "PROCESSING", label: "Preparing" },
+                  { key: "OUT_FOR_DELIVERY", label: "Out for Delivery" },
+                  { key: "DELIVERED", label: "Delivered" },
+                ].map((step, idx) => {
+                  const flowOrder = ["PENDING", "CONFIRMED", "PROCESSING", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED"];
+                  const currentRank = flowOrder.indexOf(order.status);
+                  const stepRank = flowOrder.indexOf(step.key);
+                  const reached = currentRank >= stepRank && currentRank !== -1;
+                  return (
+                    <div key={step.key} className="space-y-1.5">
+                      <div
+                        className={`h-2 rounded-full transition-colors ${
+                          reached ? "bg-emerald-600" : "bg-[#E8DFD4]"
+                        }`}
+                      />
+                      <div
+                        className={`text-[10px] sm:text-[11px] font-bold ${
+                          reached ? "text-emerald-800" : "text-[#8C7A6B]"
+                        }`}
+                      >
+                        {idx + 1}. {step.label}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Product Review Prompt once delivered */}
+          {(order.orderType === "PRODUCT" || Boolean(order.items?.[0]?.productId)) &&
+            (order.status === "DELIVERED" || order.status === "COMPLETED") &&
+            order.items?.[0]?.productId && (
+              <div className="p-4 rounded-3xl bg-[#FCF9F2] border border-[#E5C878] flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+                <div>
+                  <h4 className="text-sm font-bold text-[#1A1008]">
+                    Enjoying your {order.items[0].productNameSnapshot}?
+                  </h4>
+                  <p className="text-xs text-[#6B584C] mt-0.5">
+                    As a verified buyer, share your rating & feedback to help other families.
+                  </p>
+                </div>
+                <PfButton href={`/products/${order.items[0].productId}#reviews`} size="sm">
+                  Rate & Review Product
+                </PfButton>
+              </div>
+            )}
+
           {/* ══════════════════════════════════════════════════════════════════
               1. OFFICIAL PURETYFARM RECEIPT DESIGN (NO PROGRESS BAR)
              ══════════════════════════════════════════════════════════════════ */}
@@ -466,7 +531,11 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                       const name =
                         item.productNameSnapshot || item.name || "A2 Desi Cow Raw Milk";
                       const qty = item.quantity || 1;
-                      const unit = item.unit || "Litre Glass Bottle";
+                      const unit =
+                        item.unit ||
+                        (order.orderType === "PRODUCT" || item.productId
+                          ? "PuretyFarm Product"
+                          : "Litre Glass Bottle");
                       const unitPrice = item.unitPricePaise
                         ? paiseToRupeesText(item.unitPricePaise)
                         : item.price

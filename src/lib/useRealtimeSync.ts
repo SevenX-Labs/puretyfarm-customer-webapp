@@ -10,6 +10,7 @@ export type CustomerSyncEventType =
   | "orders.updated"
   | "plan.updated"
   | "plans.catalog.updated"
+  | "products.updated"
   | (string & {});
 
 export interface RealtimeSyncOptions {

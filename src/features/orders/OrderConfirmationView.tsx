@@ -26,8 +26,12 @@ export function OrderConfirmationView() {
   // Everything shown here comes straight from the backend `/plans/confirm`
   // response, forwarded via the URL by the onboarding hook. No localStorage
   // reads, no fabrication.
+  const mode = searchParams.get("mode") || "plan";
+  const isProductOrder = mode === "product";
+  const orderId = searchParams.get("orderId") || "";
+  const orderNumber = searchParams.get("orderNumber") || "";
   const selectionId = searchParams.get("selectionId") || "";
-  const planName = searchParams.get("plan") || "Purety Farm Milk Plan";
+  const planName = searchParams.get("plan") || (isProductOrder ? "PuretyFarm Product" : "Purety Farm Milk Plan");
   const amountRupees = searchParams.get("amount") || "0.00";
   const method = (searchParams.get("method") || "WALLET").toUpperCase();
   const status: ConfirmStatus = (searchParams.get("status") || "PENDING_APPROVAL").toUpperCase();
@@ -39,37 +43,47 @@ export function OrderConfirmationView() {
   // Per-delivery plan: purchased, nothing charged, awaiting funding + approval.
   const isPendingApproval = status === "PENDING_APPROVAL";
 
-  const headerBadge = isConfirmed
+  const headerBadge = isProductOrder
     ? isCash
-      ? "Order Confirmed"
-      : "Payment Successful"
-    : isCash
-      ? "Awaiting Cash Collection"
-      : isPendingApproval
-        ? "Order Pending Approval"
-        : isPendingPayment
-          ? "Awaiting Cash Collection"
-          : "Submitted";
+      ? "Order Confirmed · COD"
+      : "Order Successful"
+    : isConfirmed
+      ? isCash
+        ? "Order Confirmed"
+        : "Payment Successful"
+      : isCash
+        ? "Awaiting Cash Collection"
+        : isPendingApproval
+          ? "Order Pending Approval"
+          : isPendingPayment
+            ? "Awaiting Cash Collection"
+            : "Submitted";
 
-  const headerTitle = isConfirmed
-    ? "Plan Activated!"
-    : isCash
-      ? "Order Placed — Cash Collection Pending"
-      : isPendingApproval
-        ? "Plan Purchased — Awaiting Approval"
-        : isPendingPayment
-          ? "Cash Collection Pending"
-          : "Order Submitted";
+  const headerTitle = isProductOrder
+    ? "Order Successful!"
+    : isConfirmed
+      ? "Plan Activated!"
+      : isCash
+        ? "Order Placed — Cash Collection Pending"
+        : isPendingApproval
+          ? "Plan Purchased — Awaiting Approval"
+          : isPendingPayment
+            ? "Cash Collection Pending"
+            : "Order Submitted";
 
-  const headerCopy = isConfirmed
-    ? "Thank you for choosing Purety Farm. Your deliveries are scheduled — track the first drop in My Orders."
-    : isCash
-      ? `Our delivery partner will collect ₹${Number(amountRupees).toFixed(2)} in cash at your doorstep. Once confirmed by our depot team, the funds will be credited to your wallet and your milk deliveries will begin!`
-      : isPendingApproval
-        ? "Nothing has been deducted from your wallet. Once your wallet funding is confirmed, our team approves your plan and sets your first delivery date. Each delivery is then charged to your wallet only when it is delivered."
-        : isPendingPayment
-          ? "Our delivery partner will collect the cash on your doorstep. Deliveries start as soon as the admin confirms the collection."
-          : "Your request has been submitted. Please check My Orders for the latest status.";
+  const headerCopy = isProductOrder
+    ? isCash
+      ? `Your order ${orderNumber ? `#${orderNumber} ` : ""}is confirmed! Please pay ₹${Number(amountRupees).toFixed(2)} in cash when our delivery partner arrives.`
+      : `Thank you for your order${orderNumber ? ` (#${orderNumber})` : ""}! Your PuretyFarm order is confirmed and you can track live delivery status below.`
+    : isConfirmed
+      ? "Thank you for choosing Purety Farm. Your deliveries are scheduled — track the first drop in My Orders."
+      : isCash
+        ? `Our delivery partner will collect ₹${Number(amountRupees).toFixed(2)} in cash at your doorstep. Once confirmed by our depot team, the funds will be credited to your wallet and your milk deliveries will begin!`
+        : isPendingApproval
+          ? "Nothing has been deducted from your wallet. Once your wallet funding is confirmed, our team approves your plan and sets your first delivery date. Each delivery is then charged to your wallet only when it is delivered."
+          : isPendingPayment
+            ? "Our delivery partner will collect the cash on your doorstep. Deliveries start as soon as the admin confirms the collection."
+            : "Your request has been submitted. Please check My Orders for the latest status.";
 
   return (
     <>
@@ -126,11 +140,13 @@ export function OrderConfirmationView() {
             {headerCopy}
           </p>
 
-          {selectionId && (
+          {(orderNumber || selectionId) && (
             <div className="mt-5 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white/80 px-4 py-2 text-xs font-semibold text-[#1a1008] backdrop-blur-sm">
-              <span className="text-[#715e50]">Selection ID:</span>
+              <span className="text-[#715e50]">
+                {isProductOrder ? "Order Number:" : "Selection ID:"}
+              </span>
               <span className="font-mono font-bold text-[#5C1B13]">
-                #{selectionId.slice(0, 10).toUpperCase()}
+                #{orderNumber || selectionId.slice(0, 10).toUpperCase()}
               </span>
             </div>
           )}
@@ -147,7 +163,7 @@ export function OrderConfirmationView() {
                   </div>
                   <div>
                     <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--pf-text-muted)]">
-                      Selected Plan
+                      {isProductOrder ? "Product Ordered" : "Selected Plan"}
                     </h3>
                     <p className="font-bold text-[var(--pf-text)] text-sm sm:text-[15px]">
                       {planName}
@@ -181,7 +197,9 @@ export function OrderConfirmationView() {
                   <span className="font-semibold text-[#24130f]">
                     {isConfirmed
                       ? isCash
-                        ? "Collected (confirmed)"
+                        ? isProductOrder
+                          ? "Cash on Delivery (pending collection)"
+                          : "Collected (confirmed)"
                         : "Paid from wallet"
                       : isCash
                         ? "Awaiting cash collection"
@@ -259,23 +277,23 @@ export function OrderConfirmationView() {
           </PfCard>
         </div>
 
-        {/* Actions: "Go to Orders" & "Go to Home" as requested */}
+        {/* Actions */}
         <div className="flex flex-col sm:flex-row items-center gap-3 pt-3">
           <Link
-            href="/orders"
+            href={isProductOrder && orderId ? `/orders/${orderId}` : "/orders"}
             className="inline-flex h-11 w-full sm:flex-1 items-center justify-center gap-2 rounded-2xl bg-[#5C1B13] px-6 text-sm font-bold text-white shadow-md shadow-[#5C1B13]/20 hover:bg-[#48150f] transition-all cursor-pointer"
           >
             <Receipt className="h-4 w-4" />
-            <span>Go to Orders</span>
+            <span>{isProductOrder && orderId ? "Track Live Order" : "Go to Orders"}</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
 
           <Link
-            href="/dashboard"
+            href={isProductOrder ? "/products" : "/dashboard"}
             className="inline-flex h-11 w-full sm:flex-1 items-center justify-center gap-2 rounded-2xl border border-[var(--pf-border)] bg-white px-6 text-sm font-bold text-[#24130f] hover:bg-[var(--pf-surface-soft)] transition-all cursor-pointer"
           >
             <Home className="h-4 w-4 text-[#715e50]" />
-            <span>Go to Home</span>
+            <span>{isProductOrder ? "Continue Shopping" : "Go to Home"}</span>
           </Link>
         </div>
       </div>

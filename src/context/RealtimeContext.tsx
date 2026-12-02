@@ -24,7 +24,8 @@ export type CustomerRealtimeEventType =
   | "wallet.updated"
   | "orders.updated"
   | "plan.updated"
-  | "plans.catalog.updated";
+  | "plans.catalog.updated"
+  | "products.updated";
 
 export interface RealtimeContextType {
   isStreamHealthy: boolean;
@@ -145,6 +146,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       ) {
         invalidateCacheByResource("plan");
         showToast("plan.updated");
+      }
+      if (eventTypes.includes("products.updated")) {
+        invalidateCacheByResource("products");
       }
 
       // 2. Notify subscribers

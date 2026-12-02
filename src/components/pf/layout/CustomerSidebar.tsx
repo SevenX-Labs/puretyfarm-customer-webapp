@@ -8,6 +8,7 @@ import {
   Home,
   Receipt,
   Milk,
+  ShoppingBag,
   Truck,
   User,
   CircleHelp,
@@ -20,6 +21,7 @@ import { LogoutConfirmDialog } from "../LogoutConfirmDialog";
 
 const NAV = [
   { label: "Home", href: "/dashboard", icon: Home },
+  { label: "Products", href: "/products", icon: ShoppingBag },
   { label: "Orders", href: "/orders", icon: Receipt },
   { label: "Milk Plan", href: "/plan", icon: Milk },
   { label: "Wallet", href: "/wallet", icon: Wallet },

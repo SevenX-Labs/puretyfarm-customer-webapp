@@ -432,9 +432,11 @@ export function PaymentResultView() {
             </div>
 
             <p className="text-xs sm:text-sm text-[#6B584C] max-w-md mx-auto leading-relaxed">
-              {isFirstTimeApproval
-                ? "Your payment is verified and secured. Because this is your first subscription, our depot team is completing a quick one-time verification. Deliveries start immediately once confirmed!"
-                : "Thank you for choosing Purety Farm! Your pure morning A2 cow milk subscription has been confirmed and scheduled for sunrise delivery."}
+              {payment?.purpose === "ORDER"
+                ? "Thank you for your PuretyFarm order! Your payment is verified and you can track live delivery status in My Orders."
+                : isFirstTimeApproval
+                  ? "Your payment is verified and secured. Because this is your first subscription, our depot team is completing a quick one-time verification. Deliveries start immediately once confirmed!"
+                  : "Thank you for choosing Purety Farm! Your pure morning A2 cow milk subscription has been confirmed and scheduled for sunrise delivery."}
             </p>
           </div>
 
@@ -486,23 +488,23 @@ export function PaymentResultView() {
             </div>
           </div>
 
-          {/* Action CTAs: ONLY "Go to Orders" and "Go to Home" as explicitly requested */}
+          {/* Action CTAs */}
           <div className="flex flex-col sm:flex-row items-center gap-3 pt-1">
             <Link
-              href="/orders"
+              href={payment?.purpose === "ORDER" && payment?.orderId ? `/orders/${payment.orderId}` : "/orders"}
               className="w-full sm:flex-1 py-3.5 px-4 rounded-2xl bg-[#5C1B13] hover:bg-[#48150f] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-sm"
             >
               <FiPackage className="w-4 h-4" />
-              <span>Go to Orders</span>
+              <span>{payment?.purpose === "ORDER" && payment?.orderId ? "Track Live Order" : "Go to Orders"}</span>
               <FiArrowRight className="w-4 h-4" />
             </Link>
 
             <Link
-              href="/dashboard"
+              href={payment?.purpose === "ORDER" ? "/products" : "/dashboard"}
               className="w-full sm:flex-1 py-3.5 px-4 rounded-2xl border border-[#E8DFD4] bg-white text-[#1A1008] hover:bg-[#FAF3EA] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all"
             >
               <FiHome className="w-4 h-4" />
-              <span>Go to Home</span>
+              <span>{payment?.purpose === "ORDER" ? "Browse Products" : "Go to Home"}</span>
             </Link>
           </div>
         </div>

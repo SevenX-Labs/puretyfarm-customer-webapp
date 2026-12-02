@@ -200,9 +200,10 @@ export function statusTone(
 
 export function orderItemsSummary(order: Order) {
   const first = order.items?.[0];
+  const isProduct = order.orderType === "PRODUCT" || Boolean(first?.productId);
   const name =
-    first?.productNameSnapshot || first?.name || "A2 Cow Milk";
+    first?.productNameSnapshot || first?.name || (isProduct ? "PuretyFarm Product" : "A2 Cow Milk");
   const qty = order.items?.reduce((s, i) => s + (i.quantity || 0), 0) || 0;
-  const unit = first?.unit || "L";
+  const unit = first?.unit || (isProduct ? "" : "L");
   return { name, qty, unit, totalItems: order.items?.length || 0 };
 }

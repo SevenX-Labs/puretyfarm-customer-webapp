@@ -19,6 +19,7 @@ export type PlanType = "BUY_ONCE" | "SEVEN_DAY_TRIAL" | "MONTHLY";
 
 export interface OrderItem {
   id?: string;
+  productId?: string | null;
   name?: string;
   productNameSnapshot?: string;
   quantity: number;
@@ -69,7 +70,8 @@ export interface OrderInvoiceDetail {
 export interface CustomerOrder {
   id: string;
   orderNumber?: string;
-  planType?: PlanType | string;
+  orderType?: "SUBSCRIPTION" | "PRODUCT";
+  planType?: PlanType | string | null;
   status: OrderStatus;
   paymentStatus?: PaymentStatus | string;
   items: OrderItem[];

@@ -55,6 +55,7 @@ export type PaymentStatus = "PENDING" | "PAID" | "FAILED";
 
 export interface OrderItem {
   id?: string;
+  productId?: string | null;
   name?: string;
   productNameSnapshot?: string;
   quantity: number;
@@ -86,7 +87,8 @@ export interface Order {
   id: string;
   userId?: string;
   orderNumber?: string;
-  planType?: "BUY_ONCE" | "SEVEN_DAY_TRIAL" | "MONTHLY" | string;
+  orderType?: "SUBSCRIPTION" | "PRODUCT";
+  planType?: "BUY_ONCE" | "SEVEN_DAY_TRIAL" | "MONTHLY" | string | null;
   items: OrderItem[];
   totalAmount?: number;
   subtotalPaise?: number;
