@@ -11,6 +11,10 @@ import { paymentsApi } from "@/features/payments/api/paymentsApi";
 import { walletApi } from "@/features/wallet/api/walletApi";
 import { Address } from "@/types/models";
 import { PlanDefinition } from "@/features/plans";
+import {
+  trackCompleteRegistrationOnce,
+  trackInitiateCheckout,
+} from "@/lib/analytics/metaPixel";
 import { StepKey } from "../types";
 
 let prefetchScheduled = false;
@@ -368,8 +372,9 @@ export function useOnboardingFlow() {
     }
     setMaxAllowedStep((prev) => Math.max(prev, 3) as StepKey);
     setCurrentStep(3);
+    trackCompleteRegistrationOnce(createdAddr?.userId || user?.id);
     void refreshUser().catch(() => {});
-  }, [selectedAreaName, selectedCityName, selectedAreaPincode, refreshUser]);
+  }, [selectedAreaName, selectedCityName, selectedAreaPincode, refreshUser, user?.id]);
 
   // Helper to load wallet balance
   const reloadWallet = useCallback(async () => {
@@ -451,6 +456,13 @@ export function useOnboardingFlow() {
 
       setPendingQuote(quote);
       setPendingPlan(plan);
+      trackInitiateCheckout({
+        contentIds: [quote.quoteId],
+        contentName: plan.name,
+        valueRupees: quote.totalSellingAmount / 100,
+        numItems: 1,
+        contentType: "product",
+      });
 
       if (typeof window !== "undefined") {
         const checkoutPayload = {

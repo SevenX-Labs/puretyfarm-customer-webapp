@@ -30,6 +30,11 @@ import { paymentsApi } from "@/features/payments/api/paymentsApi";
 import { walletApi } from "@/features/wallet/api/walletApi";
 import { CustomerWallet } from "@/features/wallet/types";
 import { formatDeliveryWindow } from "@/features/dashboard/utils";
+import {
+  trackInitiateCheckout,
+  trackPurchaseOnce,
+  trackSubscribeOnce,
+} from "@/lib/analytics/metaPixel";
 
 export interface MonthlyUpgradeModalProps {
   isOpen: boolean;
@@ -131,6 +136,14 @@ export function MonthlyUpgradeModal({
     setError(null);
     setSuccess(null);
 
+    trackInitiateCheckout({
+      contentIds: [serverQuote.quoteId],
+      contentName: "Monthly Subscription",
+      valueRupees: pricingResult.totalPrice,
+      numItems: 1,
+      contentType: "product",
+    });
+
     try {
       // If paying via wallet and wallet balance is lower than plan total, route to payment gateway checkout
       if (paymentMethod === "WALLET" && shortfallRupees > 0) {
@@ -162,6 +175,20 @@ export function MonthlyUpgradeModal({
       });
 
       if (res.status === "CONFIRMED" || res.selectionId) {
+        const dedupeKey = res.selectionId || serverQuote.quoteId;
+        trackPurchaseOnce(dedupeKey, {
+          valueRupees: pricingResult.totalPrice,
+          contentIds: [dedupeKey],
+          contentName: "Monthly Subscription",
+          numItems: 1,
+          contentType: "product",
+        });
+        trackSubscribeOnce(dedupeKey, {
+          valueRupees: pricingResult.totalPrice,
+          contentIds: [dedupeKey],
+          contentName: "Monthly Subscription",
+        });
+
         setSuccess(
           paymentMethod === "CASH"
             ? "Monthly plan registered! Doorstep cash collection has been requested and is awaiting verification."

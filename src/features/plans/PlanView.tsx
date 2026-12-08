@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -28,6 +28,7 @@ import { SubscriptionStatusCard } from "./components/SubscriptionStatusCard";
 import { UpcomingDeliveriesList } from "./components/UpcomingDeliveriesList";
 import { CustomerHeader } from "@/components/pf/layout/CustomerHeader";
 import { useRealtimeSync } from "@/lib/useRealtimeSync";
+import { trackInitiateCheckout, trackViewContent } from "@/lib/analytics/metaPixel";
 import { useAuth } from "@/context/AuthContext";
 import { getScopedKey, getCacheData, setCacheData, isCacheStale } from "@/lib/cache/swrCache";
 import { PfBadge, PfButton, PfCard, PfSectionTitle, PfSkeleton } from "@/components/pf";
@@ -296,6 +297,17 @@ export function PlanView() {
     loadData(true);
   }, { intervalMs: 30000, events: ["plan.updated", "orders.updated", "plans.catalog.updated"] });
 
+  const planViewTrackedRef = useRef(false);
+  useEffect(() => {
+    if (loading || planViewTrackedRef.current) return;
+    planViewTrackedRef.current = true;
+    trackViewContent({
+      contentIds: ["milk-plans"],
+      contentName: "PuretyFarm Milk Subscription Plans",
+      contentType: "product_group",
+    });
+  }, [loading]);
+
   const activePlan: ActivePlanView | undefined =
     deliveryData?.activePlan ||
     (subscription
@@ -441,6 +453,11 @@ export function PlanView() {
 
 
   const openUpgradeModal = () => {
+    trackInitiateCheckout({
+      contentIds: ["MONTHLY"],
+      contentName: "Monthly Subscription",
+      contentType: "product",
+    });
     setShowUpgradeModal(true);
   };
 
@@ -1052,7 +1069,21 @@ export function PlanView() {
                       Currently Unavailable
                     </button>
                   ) : (
-                    <PfButton href="/onboarding?step=3&plan=trial" variant="secondary" className="w-full justify-center">
+                    <PfButton
+                      href="/onboarding?step=3&plan=trial"
+                      variant="secondary"
+                      className="w-full justify-center"
+                      onClick={() =>
+                        trackInitiateCheckout({
+                          contentIds: ["SEVEN_DAY_TRIAL"],
+                          contentName: "7-Day Trial Plan",
+                          valueRupees: trialQuote
+                            ? trialQuote.totalSellingAmount / 100
+                            : undefined,
+                          numItems: 1,
+                        })
+                      }
+                    >
                       Select 7-Day Trial
                     </PfButton>
                   )}
@@ -1156,7 +1187,18 @@ export function PlanView() {
                       Upgrade to Monthly
                     </PfButton>
                   ) : (
-                    <PfButton href="/onboarding?step=3&plan=monthly" variant="primary" className="w-full justify-center">
+                    <PfButton
+                      href="/onboarding?step=3&plan=monthly"
+                      variant="primary"
+                      className="w-full justify-center"
+                      onClick={() =>
+                        trackInitiateCheckout({
+                          contentIds: ["MONTHLY"],
+                          contentName: "Monthly Subscription",
+                          numItems: 1,
+                        })
+                      }
+                    >
                       <Sparkles size={14} />
                       Select Monthly Plan
                     </PfButton>
@@ -1302,7 +1344,21 @@ export function PlanView() {
                       Currently Unavailable
                     </button>
                   ) : (
-                    <PfButton href="/onboarding?step=3&plan=single" variant="secondary" className="w-full justify-center">
+                    <PfButton
+                      href="/onboarding?step=3&plan=single"
+                      variant="secondary"
+                      className="w-full justify-center"
+                      onClick={() =>
+                        trackInitiateCheckout({
+                          contentIds: ["BUY_ONCE"],
+                          contentName: "Buy Once Sample Bottle",
+                          valueRupees: buyOnceQuote
+                            ? buyOnceQuote.totalSellingAmount / 100
+                            : undefined,
+                          numItems: 1,
+                        })
+                      }
+                    >
                       Order Sample Bottle
                     </PfButton>
                   )}

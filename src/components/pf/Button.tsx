@@ -61,7 +61,11 @@ export function PfButton({
 
   if (href && !disabled) {
     return (
-      <Link href={href} className={classes}>
+      <Link
+        href={href}
+        className={classes}
+        onClick={rest.onClick as unknown as React.MouseEventHandler<HTMLAnchorElement> | undefined}
+      >
         {content}
       </Link>
     );

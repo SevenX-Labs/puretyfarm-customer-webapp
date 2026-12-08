@@ -7,6 +7,7 @@ import { Section } from "@/components/ui/Section";
 import { Button } from "@/components/ui/Button";
 import { apiClient } from "@/lib/api/client";
 import { handleTrialClick, getWhatsAppUrl } from "@/lib/cta";
+import { trackFindLocation } from "@/lib/analytics/metaPixel";
 import {
   FiMapPin,
   FiX,
@@ -103,6 +104,11 @@ export function ServiceAreaChecker() {
       );
 
       setResult(res);
+      trackFindLocation({
+        searchString: res.areaName || target,
+        serviceable: res.serviceable,
+        areaName: res.areaName,
+      });
 
       if (res.serviceable) {
         // Update checked area name with server-returned canonical name

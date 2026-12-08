@@ -4,6 +4,7 @@ import { ENV } from "@/config/env";
 import { SmoothScrollProvider } from "@/components/providers/SmoothScrollProvider";
 import { AuthProvider } from "@/context/AuthContext";
 import { MarketingMotion } from "@/components/layout/MarketingMotion";
+import { MetaPixel } from "@/components/analytics/MetaPixel";
 import "./globals.css";
 
 const headingFont = Playfair_Display({
@@ -226,6 +227,7 @@ export default function RootLayout({
             <MarketingMotion>{children}</MarketingMotion>
           </AuthProvider>
         </SmoothScrollProvider>
+        <MetaPixel pixelId={ENV.META_PIXEL_ID} />
       </body>
     </html>
   );

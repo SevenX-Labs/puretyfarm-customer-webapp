@@ -1,7 +1,13 @@
 // CTA action helpers and link generators
 import { ENV } from "@/config/env";
+import { trackContact, trackInitiateCheckout } from "@/lib/analytics/metaPixel";
 
 export function handleTrialClick(): void {
+  trackInitiateCheckout({
+    contentIds: ["SEVEN_DAY_TRIAL"],
+    contentName: "7-Day Trial Plan",
+    contentType: "product",
+  });
   if (typeof window !== "undefined") {
     window.location.href = "/account?tab=subscription";
   }
@@ -25,6 +31,7 @@ export function getWhatsAppUrl(
 }
 
 export function handleWhatsAppClick(message?: string): void {
+  trackContact({ channel: "whatsapp", label: message || "WhatsApp CTA" });
   if (typeof window !== "undefined") {
     window.open(getWhatsAppUrl(message), "_blank", "noopener,noreferrer");
   }
@@ -40,6 +47,7 @@ export function getPhoneUrl(): string {
 }
 
 export function handlePhoneClick(): void {
+  trackContact({ channel: "phone" });
   if (typeof window !== "undefined") {
     window.location.href = getPhoneUrl();
   }

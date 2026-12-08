@@ -1,8 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import {
+  trackPurchaseOnce,
+  trackStartTrialOnce,
+  trackSubscribeOnce,
+} from "@/lib/analytics/metaPixel";
 import {
   CheckCircle2,
   Clock,
@@ -42,6 +47,36 @@ export function OrderConfirmationView() {
   const isPendingPayment = status === "PENDING_PAYMENT";
   // Per-delivery plan: purchased, nothing charged, awaiting funding + approval.
   const isPendingApproval = status === "PENDING_APPROVAL";
+
+  useEffect(() => {
+    const dedupeId = orderId || selectionId || `${mode}_${planName}_${amountRupees}`;
+    if (!dedupeId) return;
+    const valueRupees = Number(amountRupees) || 0;
+    trackPurchaseOnce(dedupeId, {
+      valueRupees,
+      contentIds: [orderId || selectionId || planName],
+      contentName: planName,
+      numItems: 1,
+      contentType: "product",
+    });
+
+    if (!isProductOrder) {
+      const normalized = planName.toLowerCase();
+      if (normalized.includes("trial") || normalized.includes("7-day")) {
+        trackStartTrialOnce(dedupeId, {
+          valueRupees,
+          contentIds: [selectionId || planName],
+          contentName: planName,
+        });
+      } else if (normalized.includes("monthly")) {
+        trackSubscribeOnce(dedupeId, {
+          valueRupees,
+          contentIds: [selectionId || planName],
+          contentName: planName,
+        });
+      }
+    }
+  }, [orderId, selectionId, mode, isProductOrder, planName, amountRupees]);
 
   const headerBadge = isProductOrder
     ? isCash

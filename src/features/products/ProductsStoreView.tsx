@@ -17,6 +17,7 @@ import { CustomerHeader } from "@/components/pf/layout/CustomerHeader";
 import { PfBadge, PfButton, PfCard, PfEmptyState, PfSkeleton } from "@/components/pf";
 import { useAuth } from "@/context/AuthContext";
 import { useRealtimeSync } from "@/lib/useRealtimeSync";
+import { trackInitiateCheckout, trackSearch, trackViewContent } from "@/lib/analytics/metaPixel";
 import { productsApi } from "./api/productsApi";
 import type { CustomerProductListItem } from "./types";
 
@@ -61,6 +62,12 @@ export function ProductsStoreView() {
   useEffect(() => {
     void loadProducts(false);
   }, [loadProducts]);
+
+  useEffect(() => {
+    if (debouncedSearch.trim()) {
+      trackSearch(debouncedSearch);
+    }
+  }, [debouncedSearch]);
 
   useRealtimeSync(() => loadProducts(true), {
     intervalMs: 45000,
@@ -186,6 +193,14 @@ export function ProductsStoreView() {
                   href={`/products/${product.slug}`}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() =>
+                    trackViewContent({
+                      contentIds: [product.id],
+                      contentName: product.title,
+                      valueRupees: product.effectivePricePaise / 100,
+                      contentType: "product",
+                    })
+                  }
                   className="relative block h-32 sm:h-36 bg-gradient-to-b from-[#FAF6EE] to-[#F4ECDC] overflow-hidden border-b border-[#EFE6D8]"
                 >
                   {product.coverImageUrl ? (
@@ -251,6 +266,14 @@ export function ProductsStoreView() {
                       href={`/products/${product.slug}`}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        trackViewContent({
+                          contentIds: [product.id],
+                          contentName: product.title,
+                          valueRupees: product.effectivePricePaise / 100,
+                          contentType: "product",
+                        })
+                      }
                       className="block"
                     >
                       <h3 className="text-[13.5px] font-bold text-[#1D120B] leading-snug group-hover:text-[var(--pf-brown)] transition-colors line-clamp-1">
@@ -281,6 +304,14 @@ export function ProductsStoreView() {
                         href={`/products/${product.slug}`}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() =>
+                          trackViewContent({
+                            contentIds: [product.id],
+                            contentName: product.title,
+                            valueRupees: product.effectivePricePaise / 100,
+                            contentType: "product",
+                          })
+                        }
                         title="Open full product details in a new tab"
                         className="h-7 px-2 rounded-full border border-[#DFD2C2] hover:border-[var(--pf-brown)] hover:bg-[#FAF6EE] text-[#5C1B13] text-[10.5px] font-semibold inline-flex items-center gap-1 transition-colors"
                       >
@@ -291,6 +322,15 @@ export function ProductsStoreView() {
                       {product.inStock ? (
                         <Link
                           href={`/products/${product.slug}/checkout?qty=1`}
+                          onClick={() =>
+                            trackInitiateCheckout({
+                              contentIds: [product.id],
+                              contentName: product.title,
+                              valueRupees: product.effectivePricePaise / 100,
+                              numItems: 1,
+                              contentType: "product",
+                            })
+                          }
                           className="h-7 px-2.5 rounded-full bg-[var(--pf-brown)] hover:bg-[#48150F] text-white text-[10.5px] font-bold inline-flex items-center gap-0.5 shadow-2xs transition-colors"
                         >
                           <span>Buy</span>

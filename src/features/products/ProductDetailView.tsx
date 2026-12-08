@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -27,6 +27,7 @@ import { CustomerHeader } from "@/components/pf/layout/CustomerHeader";
 import { PfBadge, PfButton, PfCard, PfSkeleton } from "@/components/pf";
 import { useAuth } from "@/context/AuthContext";
 import { useRealtimeSync } from "@/lib/useRealtimeSync";
+import { trackInitiateCheckout, trackViewContent } from "@/lib/analytics/metaPixel";
 import { productsApi } from "./api/productsApi";
 import type { CustomerProductDetail } from "./types";
 
@@ -44,6 +45,7 @@ export function ProductDetailView({ slug }: { slug: string }) {
   const [canReview, setCanReview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const viewTrackedIdRef = useRef<string | null>(null);
 
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
@@ -113,8 +115,26 @@ export function ProductDetailView({ slug }: { slug: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isLightboxOpen, product?.images?.length]);
 
+  useEffect(() => {
+    if (!product?.id || viewTrackedIdRef.current === product.id) return;
+    viewTrackedIdRef.current = product.id;
+    trackViewContent({
+      contentIds: [product.id],
+      contentName: product.title,
+      valueRupees: product.effectivePricePaise / 100,
+      contentType: "product",
+    });
+  }, [product?.id, product?.title, product?.effectivePricePaise]);
+
   const handleBuyNow = () => {
     if (!product || !product.inStock) return;
+    trackInitiateCheckout({
+      contentIds: [product.id],
+      contentName: product.title,
+      valueRupees: (product.effectivePricePaise * quantity) / 100,
+      numItems: quantity,
+      contentType: "product",
+    });
     const targetUrl = `/products/${product.slug}/checkout?qty=${quantity}`;
     if (!isLoggedIn) {
       router.push(`/auth?redirect=${encodeURIComponent(targetUrl)}`);

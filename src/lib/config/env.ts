@@ -13,6 +13,7 @@ const clientEnvSchema = z.object({
   NEXT_PUBLIC_PHONE_NUMBER: z.string().default("+916260310919"),
   NEXT_PUBLIC_PHONE_DISPLAY: z.string().default("+91 62603 10919"),
   NEXT_PUBLIC_SUPPORT_EMAIL: z.string().email().default("care@puretyfarm.in"),
+  NEXT_PUBLIC_META_PIXEL_ID: z.string().default("573199872120986"),
 });
 
 const serverEnvSchema = clientEnvSchema.extend({
@@ -36,6 +37,7 @@ function validateEnv() {
     NEXT_PUBLIC_PHONE_NUMBER: process.env.NEXT_PUBLIC_PHONE_NUMBER,
     NEXT_PUBLIC_PHONE_DISPLAY: process.env.NEXT_PUBLIC_PHONE_DISPLAY,
     NEXT_PUBLIC_SUPPORT_EMAIL: process.env.NEXT_PUBLIC_SUPPORT_EMAIL,
+    NEXT_PUBLIC_META_PIXEL_ID: process.env.NEXT_PUBLIC_META_PIXEL_ID,
     AUTH_SECRET: process.env.AUTH_SECRET,
     OTP_PROVIDER: process.env.OTP_PROVIDER,
     BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
@@ -72,4 +74,5 @@ export const ENV = {
   PHONE_DISPLAY: env.NEXT_PUBLIC_PHONE_DISPLAY,
   SUPPORT_EMAIL: env.NEXT_PUBLIC_SUPPORT_EMAIL,
   SITE_URL: env.NEXT_PUBLIC_SITE_URL,
+  META_PIXEL_ID: env.NEXT_PUBLIC_META_PIXEL_ID,
 } as const;

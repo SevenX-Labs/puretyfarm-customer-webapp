@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { paymentsApi } from "../api/paymentsApi";
 import { plansApi } from "@/features/plans/api/plansApi";
 import { VerifyPaymentResponse, PaymentRecord } from "../types";
+import { trackPurchaseOnce } from "@/lib/analytics/metaPixel";
 import confetti from "canvas-confetti";
 import {
   FiCheckCircle,
@@ -345,6 +346,26 @@ export function PaymentResultView() {
   const displayAmount =
     planOrderDetails?.amountRupees ||
     (payment ? (payment.amountPaise / 100).toFixed(2) : undefined);
+
+  useEffect(() => {
+    if (loading || !isSuccess || !txnid) return;
+    trackPurchaseOnce(`payment_${txnid}`, {
+      valueRupees: Number(displayAmount) || 0,
+      contentIds: planOrderDetails?.selectionId
+        ? [planOrderDetails.selectionId]
+        : [txnid],
+      contentName: planOrderDetails?.planName || "PuretyFarm Payment",
+      numItems: 1,
+      contentType: "product",
+    });
+  }, [
+    loading,
+    isSuccess,
+    txnid,
+    displayAmount,
+    planOrderDetails?.selectionId,
+    planOrderDetails?.planName,
+  ]);
 
   return (
     <div className="w-full max-w-xl mx-auto py-6 sm:py-10 px-4 pb-36 sm:pb-12">

@@ -21,6 +21,7 @@ import { PfBadge, PfButton, PfCard, PfSkeleton } from "@/components/pf";
 import { useAuth } from "@/context/AuthContext";
 import { locationApi, CustomerAddress } from "@/features/location/api/locationApi";
 import { walletApi } from "@/features/wallet/api/walletApi";
+import { trackInitiateCheckout } from "@/lib/analytics/metaPixel";
 import { productsApi } from "./api/productsApi";
 import type {
   CustomerProductDetail,
@@ -122,6 +123,13 @@ export function ProductCheckoutView({ slug }: { slug: string }) {
     }
 
     setSubmitting(true);
+    trackInitiateCheckout({
+      contentIds: [product.id],
+      contentName: product.title,
+      valueRupees: totalPaise / 100,
+      numItems: quantity,
+      contentType: "product",
+    });
     try {
       const res = await productsApi.buyNow(
         product.id,
