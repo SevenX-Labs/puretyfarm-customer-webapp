@@ -26,6 +26,8 @@ async function fetchLocationRows(
   source: string,
   urls: string[]
 ): Promise<Record<string, unknown>[]> {
+  let lastError: unknown = null;
+
   for (const url of urls) {
     try {
       const res = await fetch(url, {
@@ -37,7 +39,9 @@ async function fetchLocationRows(
       });
 
       if (!res.ok) {
-        console.warn(`[${source}] HTTP error ${res.status}`);
+        const msg = `[${source}] HTTP error ${res.status}`;
+        console.warn(msg);
+        lastError = new Error(msg);
         continue;
       }
 
@@ -45,10 +49,13 @@ async function fetchLocationRows(
       return Array.isArray(data) ? data : [];
     } catch (err) {
       console.error(`[${source} error]`, err);
+      lastError = err;
     }
   }
 
-  return [];
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(`[${source}] Failed to fetch location rows`);
 }
 
 export async function fetchStatesFromSupabase(): Promise<StateItem[]> {

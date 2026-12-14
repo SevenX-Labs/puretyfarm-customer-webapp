@@ -111,8 +111,10 @@ export const locationApi = {
     statesPromise = apiClient.get<StateItem[]>("/api/locations/states", {
       headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
     }).then((states) => {
-      cachedStates = { data: states, expiresAt: Date.now() + CATALOG_CACHE_TTL_MS };
-      return states;
+      if (Array.isArray(states) && states.length > 0) {
+        cachedStates = { data: states, expiresAt: Date.now() + CATALOG_CACHE_TTL_MS };
+      }
+      return Array.isArray(states) ? states : [];
     }).finally(() => {
       statesPromise = null;
     });
@@ -126,7 +128,7 @@ export const locationApi = {
   async getCities(
     stateId: string,
     forceRefresh = false,
-    signal?: AbortSignal
+    _signal?: AbortSignal
   ): Promise<CityItem[]> {
     const now = Date.now();
     const cached = cachedCities.get(stateId);
@@ -138,20 +140,23 @@ export const locationApi = {
       return inFlight;
     }
 
+    // Do not pass a caller-specific AbortSignal into a shared deduplicated promise:
+    // if one subscriber unmounts or re-renders, it must not abort the fetch for others.
     const promise = apiClient
       .get<CityItem[]>(
         `/api/locations/states/${encodeURIComponent(stateId)}/cities`,
         {
           headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
-          signal,
         }
       )
       .then((cities) => {
-        cachedCities.set(stateId, {
-          data: cities,
-          expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
-        });
-        return cities;
+        if (Array.isArray(cities) && cities.length > 0) {
+          cachedCities.set(stateId, {
+            data: cities,
+            expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
+          });
+        }
+        return Array.isArray(cities) ? cities : [];
       })
       .finally(() => {
         citiesPromises.delete(stateId);
@@ -167,7 +172,7 @@ export const locationApi = {
   async getAreas(
     cityId: string,
     forceRefresh = false,
-    signal?: AbortSignal
+    _signal?: AbortSignal
   ): Promise<AreaItem[]> {
     const now = Date.now();
     const cached = cachedAreas.get(cityId);
@@ -184,15 +189,16 @@ export const locationApi = {
         `/api/locations/cities/${encodeURIComponent(cityId)}/areas`,
         {
           headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
-          signal,
         }
       )
       .then((areas) => {
-        cachedAreas.set(cityId, {
-          data: areas,
-          expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
-        });
-        return areas;
+        if (Array.isArray(areas) && areas.length > 0) {
+          cachedAreas.set(cityId, {
+            data: areas,
+            expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
+          });
+        }
+        return Array.isArray(areas) ? areas : [];
       })
       .finally(() => {
         areasPromises.delete(cityId);

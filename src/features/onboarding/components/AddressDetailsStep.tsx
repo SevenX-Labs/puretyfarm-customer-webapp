@@ -15,6 +15,7 @@ import {
   FiChevronDown,
   FiHome,
   FiBriefcase,
+  FiRefreshCw,
 } from "react-icons/fi";
 import {
   locationApi,
@@ -89,6 +90,26 @@ function AddressDetailsStepComponent({
   const [loadingCities, setLoadingCities] = useState(false);
   const [loadingAreas, setLoadingAreas] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [citiesError, setCitiesError] = useState<string | null>(null);
+  const [areasError, setAreasError] = useState<string | null>(null);
+  const [catalogRetryNonce, setCatalogRetryNonce] = useState(0);
+
+  // Refs to keep latest selection & callbacks inside async effects without triggering re-fetches/aborts
+  const selectedStateIdRef = React.useRef(selectedStateId);
+  const selectedCityIdRef = React.useRef(selectedCityId);
+  const selectedAreaIdRef = React.useRef(selectedAreaId);
+  const onStateChangeRef = React.useRef(onStateChange);
+  const onCityChangeRef = React.useRef(onCityChange);
+  const onAreaChangeRef = React.useRef(onAreaChange);
+
+  useEffect(() => {
+    selectedStateIdRef.current = selectedStateId;
+    selectedCityIdRef.current = selectedCityId;
+    selectedAreaIdRef.current = selectedAreaId;
+    onStateChangeRef.current = onStateChange;
+    onCityChangeRef.current = onCityChange;
+    onAreaChangeRef.current = onAreaChange;
+  });
 
   // Address Form State - initialized from addressDraft to preserve user input on step navigation
   const defaultReceiverName =
@@ -149,21 +170,22 @@ function AddressDetailsStepComponent({
   // Initial load of States
   useEffect(() => {
     let isMounted = true;
+    const forceRefresh = catalogRetryNonce > 0;
     async function loadStates() {
       setLoadingStates(true);
       setCatalogError(null);
       try {
-        const stateList = await locationApi.getStates();
-        if (isMounted) {
-          setStates(stateList);
-          const stateExists = stateList.some((s) => s.id === selectedStateId);
-          if (stateList.length === 1 && (!selectedStateId || !stateExists)) {
-            onStateChange(stateList[0].id);
-          } else if (!stateExists && selectedStateId) {
-            onStateChange("");
-            onCityChange("", "");
-            onAreaChange("", "");
-          }
+        const stateList = await locationApi.getStates(forceRefresh);
+        if (!isMounted) return;
+        setStates(stateList);
+        const curStateId = selectedStateIdRef.current;
+        const stateExists = stateList.some((s) => s.id === curStateId);
+        if (stateList.length === 1 && (!curStateId || !stateExists)) {
+          onStateChangeRef.current(stateList[0].id);
+        } else if (!stateExists && curStateId) {
+          onStateChangeRef.current("");
+          onCityChangeRef.current("", "");
+          onAreaChangeRef.current("", "", "");
         }
       } catch (err: unknown) {
         if (isMounted) {
@@ -178,7 +200,7 @@ function AddressDetailsStepComponent({
     return () => {
       isMounted = false;
     };
-  }, [selectedStateId, onStateChange]);
+  }, [catalogRetryNonce]);
 
   // Live data sync: silently update states, cities, and areas if admin adds or removes them
   useRealtimeSync(async () => {
@@ -187,57 +209,59 @@ function AddressDetailsStepComponent({
       const stateList = await locationApi.getStates();
       setStates(stateList);
 
-      const stateExists = stateList.some((s) => s.id === selectedStateId);
-      if (selectedStateId && !stateExists) {
-        // Selected state was deleted by admin!
-        onStateChange("");
-        onCityChange("", "");
-        onAreaChange("", "", "");
+      const curStateId = selectedStateIdRef.current;
+      const stateExists = stateList.some((s) => s.id === curStateId);
+      if (curStateId && !stateExists) {
+        onStateChangeRef.current("");
+        onCityChangeRef.current("", "");
+        onAreaChangeRef.current("", "", "");
         setCities([]);
         setAreas([]);
         return;
       }
 
-      if (stateList.length === 1 && (!selectedStateId || !stateExists)) {
-        onStateChange(stateList[0].id);
+      if (stateList.length === 1 && (!curStateId || !stateExists)) {
+        onStateChangeRef.current(stateList[0].id);
       }
 
-      const activeState = selectedStateId || (stateList.length === 1 ? stateList[0].id : "");
+      const activeState = curStateId || (stateList.length === 1 ? stateList[0].id : "");
 
       // 2. Sync cities if state is active
       if (activeState) {
         const cityList = await locationApi.getCities(activeState);
         setCities(cityList);
+        setCitiesError(null);
 
-        const cityExists = cityList.some((c) => c.id === selectedCityId);
-        if (selectedCityId && !cityExists) {
-          // Selected city was deleted by admin!
-          onCityChange("", "");
-          onAreaChange("", "", "");
+        const curCityId = selectedCityIdRef.current;
+        const cityExists = cityList.some((c) => c.id === curCityId);
+        if (curCityId && !cityExists) {
+          onCityChangeRef.current("", "");
+          onAreaChangeRef.current("", "", "");
           setAreas([]);
           return;
         }
 
-        if (cityList.length === 1 && (!selectedCityId || !cityExists)) {
-          onCityChange(cityList[0].id, cityList[0].name);
+        if (cityList.length === 1 && (!curCityId || !cityExists)) {
+          onCityChangeRef.current(cityList[0].id, cityList[0].name);
         }
 
-        const activeCity = selectedCityId || (cityList.length === 1 ? cityList[0].id : "");
+        const activeCity = curCityId || (cityList.length === 1 ? cityList[0].id : "");
 
         // 3. Sync areas if city is active
         if (activeCity) {
           const areaList = await locationApi.getAreas(activeCity);
           setAreas(areaList);
+          setAreasError(null);
 
-          const areaExists = areaList.some((a) => a.id === selectedAreaId);
-          if (selectedAreaId && !areaExists) {
-            // Selected area was deleted by admin!
-            onAreaChange("", "", "");
+          const curAreaId = selectedAreaIdRef.current;
+          const areaExists = areaList.some((a) => a.id === curAreaId);
+          if (curAreaId && !areaExists) {
+            onAreaChangeRef.current("", "", "");
             return;
           }
 
-          if (areaList.length === 1 && (!selectedAreaId || !areaExists)) {
-            onAreaChange(areaList[0].id, areaList[0].pincode || "", areaList[0].name);
+          if (areaList.length === 1 && (!curAreaId || !areaExists)) {
+            onAreaChangeRef.current(areaList[0].id, areaList[0].pincode || "", areaList[0].name);
           }
         }
       }
@@ -246,31 +270,34 @@ function AddressDetailsStepComponent({
     }
   }, { intervalMs: 120000, onFocus: false });
 
-  // Load Cities whenever State changes
+  // Load Cities whenever State changes (never depends on selectedCityId to avoid abort loops)
   useEffect(() => {
     if (!selectedStateId) {
       setCities([]);
+      setCitiesError(null);
       return;
     }
-    const controller = new AbortController();
     let isMounted = true;
+    const forceRefresh = catalogRetryNonce > 0;
     async function loadCities() {
       setLoadingCities(true);
+      setCitiesError(null);
       try {
-        const cityList = await locationApi.getCities(selectedStateId, false, controller.signal);
-        if (isMounted) {
-          setCities(cityList);
-          const cityExists = cityList.some((c) => c.id === selectedCityId);
-          if (cityList.length === 1 && (!selectedCityId || !cityExists)) {
-            onCityChange(cityList[0].id, cityList[0].name);
-          } else if (!cityExists && selectedCityId) {
-            onCityChange("", "");
-            onAreaChange("", "");
-          }
+        const cityList = await locationApi.getCities(selectedStateId, forceRefresh);
+        if (!isMounted) return;
+        setCities(cityList);
+        const curCityId = selectedCityIdRef.current;
+        const cityExists = cityList.some((c) => c.id === curCityId);
+        if (cityList.length === 1 && (!curCityId || !cityExists)) {
+          onCityChangeRef.current(cityList[0].id, cityList[0].name);
+        } else if (!cityExists && curCityId) {
+          onCityChangeRef.current("", "");
+          onAreaChangeRef.current("", "", "");
         }
       } catch (err: unknown) {
-        if (isMounted && !(err instanceof Error && err.name === "AbortError")) {
+        if (isMounted) {
           console.error("Error loading cities:", err);
+          setCitiesError(err instanceof Error ? err.message : "Failed to load cities");
         }
       } finally {
         if (isMounted) setLoadingCities(false);
@@ -279,34 +306,36 @@ function AddressDetailsStepComponent({
     loadCities();
     return () => {
       isMounted = false;
-      controller.abort();
     };
-  }, [selectedStateId, selectedCityId, onCityChange, onAreaChange]);
+  }, [selectedStateId, catalogRetryNonce]);
 
-  // Load Areas/Hubs whenever City changes
+  // Load Areas/Hubs whenever City changes (never depends on selectedAreaId to avoid abort loops)
   useEffect(() => {
     if (!selectedCityId) {
       setAreas([]);
+      setAreasError(null);
       return;
     }
-    const controller = new AbortController();
     let isMounted = true;
+    const forceRefresh = catalogRetryNonce > 0;
     async function loadAreas() {
       setLoadingAreas(true);
+      setAreasError(null);
       try {
-        const areaList = await locationApi.getAreas(selectedCityId, false, controller.signal);
-        if (isMounted) {
-          setAreas(areaList);
-          const areaExists = areaList.some((a) => a.id === selectedAreaId);
-          if (areaList.length === 1 && (!selectedAreaId || !areaExists)) {
-            onAreaChange(areaList[0].id, areaList[0].pincode || "", areaList[0].name);
-          } else if (!areaExists && selectedAreaId) {
-            onAreaChange("", "", "");
-          }
+        const areaList = await locationApi.getAreas(selectedCityId, forceRefresh);
+        if (!isMounted) return;
+        setAreas(areaList);
+        const curAreaId = selectedAreaIdRef.current;
+        const areaExists = areaList.some((a) => a.id === curAreaId);
+        if (areaList.length === 1 && (!curAreaId || !areaExists)) {
+          onAreaChangeRef.current(areaList[0].id, areaList[0].pincode || "", areaList[0].name);
+        } else if (!areaExists && curAreaId) {
+          onAreaChangeRef.current("", "", "");
         }
       } catch (err: unknown) {
-        if (isMounted && !(err instanceof Error && err.name === "AbortError")) {
+        if (isMounted) {
           console.error("Error loading areas:", err);
+          setAreasError(err instanceof Error ? err.message : "Failed to load areas");
         }
       } finally {
         if (isMounted) setLoadingAreas(false);
@@ -315,9 +344,8 @@ function AddressDetailsStepComponent({
     loadAreas();
     return () => {
       isMounted = false;
-      controller.abort();
     };
-  }, [selectedCityId, selectedAreaId, onAreaChange]);
+  }, [selectedCityId, catalogRetryNonce]);
 
   // Sync default receiver name and mobile if user object updates
   useEffect(() => {
@@ -454,9 +482,21 @@ function AddressDetailsStepComponent({
 
           {/* Service Area Selection Grid */}
           <div className="rounded-2xl border border-[#e8dfd4] bg-[#FAF7F2] p-3 sm:p-3.5 space-y-2.5 shadow-2xs">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C1B13] block">
-              1. Select Delivery Service Hub
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C1B13] block">
+                1. Select Delivery Service Hub
+              </span>
+              {(catalogError || citiesError || areasError) && (
+                <button
+                  type="button"
+                  onClick={() => setCatalogRetryNonce((n) => n + 1)}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7a2417] hover:underline cursor-pointer"
+                >
+                  <FiRefreshCw className="h-3 w-3" />
+                  <span>Retry loading locations</span>
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
               {/* State Selector */}
               <div>
@@ -474,7 +514,15 @@ function AddressDetailsStepComponent({
                     disabled={loadingStates}
                     className="h-10.5 sm:h-11 w-full appearance-none cursor-pointer rounded-xl border border-[#DED4C7] bg-white pl-3.5 pr-8 text-[12.5px] sm:text-[13px] font-medium text-[#24130f] outline-none transition-all focus:border-[#7a2417] focus:ring-4 focus:ring-[#7a2417]/10 disabled:opacity-50"
                   >
-                    <option value="">{loadingStates ? "Loading states..." : states.length === 0 ? "No states available" : "Select State"}</option>
+                    <option value="">
+                      {loadingStates
+                        ? "Loading states..."
+                        : catalogError
+                        ? "Failed to load states"
+                        : states.length === 0
+                        ? "No states available"
+                        : "Select State"}
+                    </option>
                     {states.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -506,10 +554,17 @@ function AddressDetailsStepComponent({
                         ? "Loading cities..."
                         : !selectedStateId
                         ? "Choose state first"
+                        : citiesError
+                        ? "Failed to load cities"
                         : cities.length === 0
                         ? "No cities available"
                         : "Select City"}
                     </option>
+                    {selectedCityId && !cities.some((c) => c.id === selectedCityId) && (
+                      <option value={selectedCityId}>
+                        {currentCityName || "Selected City"}
+                      </option>
+                    )}
                     {cities.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -537,10 +592,19 @@ function AddressDetailsStepComponent({
                         ? "Loading areas..."
                         : !selectedCityId
                         ? "Choose city first"
+                        : areasError
+                        ? "Failed to load areas"
                         : areas.length === 0
                         ? "No delivery areas available"
                         : "Select Delivery Area / Hub"}
                     </option>
+                    {selectedAreaId && !areas.some((a) => a.id === selectedAreaId) && (
+                      <option value={selectedAreaId}>
+                        {currentAreaName
+                          ? `${currentAreaName}${activePincode ? ` (${activePincode})` : ""}`
+                          : "Selected Area"}
+                      </option>
+                    )}
                     {areas.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name} {a.pincode ? `(${a.pincode})` : ""}

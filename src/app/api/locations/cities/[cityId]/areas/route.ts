@@ -20,11 +20,14 @@ export async function GET(
     });
   } catch (err) {
     console.error("[GET /api/locations/cities/[cityId]/areas error]", err);
-    return NextResponse.json([], {
-      status: 200,
-      headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
-      },
-    });
+    return NextResponse.json(
+      { message: "Unable to load delivery areas. Please try again." },
+      {
+        status: 503,
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+        },
+      }
+    );
   }
 }
