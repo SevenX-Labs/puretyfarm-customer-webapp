@@ -37,11 +37,11 @@ export const profileApi = {
   /**
    * 2.2 Get Current Profile
    * GET /api/v1/customer/profile/me
-   * Returns null if 404 (profile not created yet)
+   * Returns null ONLY on 404 (profile not created yet); transient failures throw.
    */
   async getProfile(): Promise<CustomerProfile | null> {
     try {
-      const res = await apiClient.get<CustomerProfile | null>("/api/v1/customer/profile/me", { retries: 0 });
+      const res = await apiClient.get<CustomerProfile | null>("/api/v1/customer/profile/me", { retries: 1 });
       return res || null;
     } catch (err: any) {
       if (err?.status === 404 || err?.statusCode === 404) {

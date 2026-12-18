@@ -66,7 +66,7 @@ function prefetchOnboardingData() {
 export function useOnboardingFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, loading: authLoading, refreshUser } = useAuth();
+  const { user, loading: authLoading, isProfileLoaded, refreshUser } = useAuth();
 
   // Step state (1: Profile, 2: Delivery Address, 3: Plan, 4: Payment)
   const [currentStep, setCurrentStep] = useState<StepKey>(1);
@@ -139,6 +139,8 @@ export function useOnboardingFlow() {
     if (hasInitialized.current) return;
     if (authLoading) return;
 
+    let redirectingOut = false;
+
     if (!user) {
       if (tokenStorage.hasAccessToken()) {
         return;
@@ -208,16 +210,32 @@ export function useOnboardingFlow() {
       const hasAddress = Boolean(addresses && addresses.length > 0);
       const requestedStep = searchParams.get("step");
       const requestedPlan = searchParams.get("plan");
+      const hasExplicitPlanIntent = Boolean(
+        requestedPlan === "trial" ||
+          requestedPlan === "monthly" ||
+          requestedPlan === "single" ||
+          requestedStep === "3" ||
+          requestedStep === "4"
+      );
 
-      // If user profile setup is not completed, lock to Step 1 and NEVER redirect to /account
-      if (!hasProfile) {
+      // Only lock to Step 1 when profile setup is confirmed missing or pending.
+      const isProfileMissingConfirmed =
+        user.onboardingStep === "profile_pending" || (isProfileLoaded && !hasProfile);
+
+      if (isProfileMissingConfirmed) {
         setMaxAllowedStep(1);
         setCurrentStep(1);
         return;
       }
 
-      // Only redirect to /account if onboarding is truly COMPLETE and user didn't request a step or plan
-      if (user.onboardingStep === "complete" && !requestedStep && !requestedPlan) {
+      const isAlreadyOnboarded =
+        user.onboardingStep === "complete" || (hasProfile && hasAddress);
+
+      // Redirect completed users straight inside unless they explicitly opened
+      // plan selection / payment (Steps 3 or 4, e.g. ?step=3&plan=trial).
+      if (isAlreadyOnboarded && !hasExplicitPlanIntent) {
+        redirectingOut = true;
+        hasInitialized.current = true;
         router.replace("/account");
         return;
       }
@@ -244,9 +262,11 @@ export function useOnboardingFlow() {
     } catch (err) {
       console.error("[initUserData error]", err);
     } finally {
-      setInitialLoading(false);
+      if (!redirectingOut) {
+        setInitialLoading(false);
+      }
     }
-  }, [authLoading, user, router, searchParams]);
+  }, [authLoading, isProfileLoaded, user, router, searchParams]);
 
   useEffect(() => {
     initUserData();

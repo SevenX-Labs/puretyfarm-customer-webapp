@@ -108,25 +108,25 @@ export function AccountLandingView() {
   const router = useRouter();
 
   useEffect(() => {
-    if (user) {
-      const hasValidProfile =
-        user.name &&
-        !user.name.startsWith("Customer (") &&
-        user.name.toLowerCase() !== "customer" &&
-        user.name.toLowerCase() !== "customer user" &&
-        user.name.trim() !== "" &&
-        user.onboardingStep !== "profile_pending";
+    if (!user || !isProfileLoaded) return;
 
-      if (!hasValidProfile) {
-        router.replace("/onboarding?step=1");
-        return;
-      }
+    const hasValidProfile =
+      user.name &&
+      !user.name.startsWith("Customer (") &&
+      user.name.toLowerCase() !== "customer" &&
+      user.name.toLowerCase() !== "customer user" &&
+      user.name.trim() !== "" &&
+      user.onboardingStep !== "profile_pending";
 
-      if (user.onboardingStep === "location_pending") {
-        router.replace("/onboarding?step=2");
-      }
+    if (user.onboardingStep === "profile_pending" || !hasValidProfile) {
+      router.replace("/onboarding?step=1");
+      return;
     }
-  }, [user, router]);
+
+    if (user.onboardingStep === "location_pending") {
+      router.replace("/onboarding?step=2");
+    }
+  }, [user, isProfileLoaded, router]);
   const [subscription, setSubscription] = useState<Subscription | null>(() => {
     if (!user) return null;
     return getCacheData<Subscription>(getScopedKey(user.id, "subscription")) ?? null;

@@ -46,16 +46,30 @@ interface UserDataInput {
   id?: string;
   mobile?: string;
   phone?: string;
-  name?: string;
+  name?: string | null;
   email?: string | null;
   emailVerified?: boolean;
   avatarUrl?: string;
   role?: string;
   gender?: string;
   dob?: string;
+  membershipType?: "NORMAL" | "VIP";
   onboardingStep?: OnboardingStatus | string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+interface NormalizeUserOptions {
+  profileFetchFailed?: boolean;
+  addressesFetchFailed?: boolean;
+}
+
+function clearClientAuthCaches() {
+  ordersApi.clearCache();
+  walletApi.clearCache();
+  locationApi.clearAddressesCache();
+  manageDeliveryApi.clearCache();
+  clearAllCache();
 }
 
 function normalizeCustomerUser(
@@ -63,16 +77,24 @@ function normalizeCustomerUser(
   profile?: CustomerProfile | null,
   addresses?: CustomerAddress[],
   hasActivePlan?: boolean,
-  prevUser?: AuthUser | null
+  prevUser?: AuthUser | null,
+  options?: NormalizeUserOptions
 ): AuthUser {
-  const mobile = profile?.mobile || data.mobile || data.phone || prevUser?.mobile || prevUser?.phone || "";
+  const resolvedId = profile?.userId || data.id || prevUser?.id || "";
+  const sameUser = Boolean(prevUser && prevUser.id && prevUser.id === resolvedId);
+  const mobile =
+    profile?.mobile ||
+    data.mobile ||
+    data.phone ||
+    (sameUser ? prevUser?.mobile || prevUser?.phone : undefined) ||
+    "";
 
   let fullName = "";
   if (profile && (profile.firstName || profile.lastName)) {
     fullName = `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
   } else if (data.name && data.name.trim()) {
     fullName = data.name.trim();
-  } else if (prevUser && prevUser.name && !prevUser.name.startsWith("Customer")) {
+  } else if (sameUser && prevUser?.name && !prevUser.name.startsWith("Customer")) {
     fullName = prevUser.name.trim();
   }
 
@@ -85,45 +107,77 @@ function normalizeCustomerUser(
   // Only derive "Customer (1566)" fallback if profile truly has no name
   const displayName = fullName || (mobile ? `Customer (${mobile.slice(-4)})` : "Customer");
 
-  // Profile setup is fundamentally required: if user has no real profile, onboarding cannot be complete
-  const isProfileIncomplete = isPlaceholder || fullName.length === 0 || !profile;
+  const backendStep =
+    data.onboardingStep === "profile_pending" ||
+    data.onboardingStep === "location_pending" ||
+    data.onboardingStep === "complete"
+      ? (data.onboardingStep as OnboardingStatus)
+      : undefined;
+
+  // Profile setup is required unless backend already verified profile completion,
+  // or a transient network error (not 404) prevented confirming absence.
+  const isProfileConfirmedMissing =
+    (!profile && !options?.profileFetchFailed && !backendStep) ||
+    backendStep === "profile_pending" ||
+    ((profile || !options?.profileFetchFailed) && (isPlaceholder || fullName.length === 0));
 
   let onboardingStep: OnboardingStatus = "complete";
-  if (isProfileIncomplete) {
+  if (isProfileConfirmedMissing) {
     onboardingStep = "profile_pending";
+  } else if (options?.profileFetchFailed && !profile && !fullName) {
+    onboardingStep =
+      backendStep ||
+      (sameUser ? prevUser?.onboardingStep : undefined) ||
+      "complete";
+  } else if (backendStep === "complete") {
+    onboardingStep = "complete";
   } else {
     const isMarkedCompleted =
       typeof window !== "undefined" &&
       (window.localStorage.getItem("pf_onboarding_completed") === "true" ||
        window.sessionStorage.getItem("pf_onboarding_completed") === "true");
 
-    if (!isMarkedCompleted && !hasActivePlan) {
+    if (!isMarkedCompleted && !hasActivePlan && !options?.addressesFetchFailed) {
       const hasAddress = Array.isArray(addresses) && addresses.length > 0;
       if (!hasAddress) {
         onboardingStep = "location_pending";
-      } else {
-        onboardingStep = "complete";
       }
     }
   }
 
-  const avatar = profile?.profileImageUrl || data.avatarUrl || prevUser?.avatarUrl || undefined;
+  const avatar =
+    profile?.profileImageUrl ||
+    data.avatarUrl ||
+    (sameUser ? prevUser?.avatarUrl : undefined) ||
+    undefined;
 
   return {
-    id: profile?.userId || data.id || prevUser?.id || "",
+    id: resolvedId,
     phone: mobile,
     mobile: mobile,
     name: displayName,
-    email: profile?.email || (data.email ? String(data.email) : undefined) || prevUser?.email,
-    emailVerified: Boolean(profile?.emailVerified ?? data.emailVerified ?? prevUser?.emailVerified),
+    email:
+      profile?.email ||
+      (data.email ? String(data.email) : undefined) ||
+      (sameUser ? prevUser?.email : undefined),
+    emailVerified: Boolean(
+      profile?.emailVerified ??
+        data.emailVerified ??
+        (sameUser ? prevUser?.emailVerified : false)
+    ),
     avatarUrl: avatar,
-    role: data.role || prevUser?.role || "CUSTOMER",
-    gender: profile?.gender?.toLowerCase() || data.gender || prevUser?.gender,
-    dob: profile?.dateOfBirth ? profile.dateOfBirth.split("T")[0] : data.dob || prevUser?.dob,
+    role: data.role || (sameUser ? prevUser?.role : undefined) || "CUSTOMER",
+    gender: profile?.gender?.toLowerCase() || data.gender || (sameUser ? prevUser?.gender : undefined),
+    dob: profile?.dateOfBirth
+      ? profile.dateOfBirth.split("T")[0]
+      : data.dob || (sameUser ? prevUser?.dob : undefined),
     onboardingStep,
-    membershipType: profile?.membershipType || prevUser?.membershipType,
-    createdAt: profile?.createdAt || data.createdAt || prevUser?.createdAt,
-    updatedAt: profile?.updatedAt || data.updatedAt || prevUser?.updatedAt,
+    membershipType:
+      profile?.membershipType ||
+      data.membershipType ||
+      (sameUser ? prevUser?.membershipType : undefined),
+    createdAt: profile?.createdAt || data.createdAt || (sameUser ? prevUser?.createdAt : undefined),
+    updatedAt: profile?.updatedAt || data.updatedAt || (sameUser ? prevUser?.updatedAt : undefined),
   };
 }
 
@@ -167,11 +221,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const promise = (async () => {
       try {
+        let profileFetchFailed = false;
+        let addressesFetchFailed = false;
+
         // Load auth, profile, addresses, active plan, and orders in parallel
-        const [authData, profileData, addresses, manageDeliveryRes, ordersRes] = await Promise.all([
+        const [authData, fetchedProfile, addresses, manageDeliveryRes, ordersRes] = await Promise.all([
           authApi.getMe().catch(() => null),
-          profileApi.getProfile().catch((): CustomerProfile | null => null),
-          locationApi.getAddresses().catch(() => [] as CustomerAddress[]),
+          profileApi.getProfile().catch((): CustomerProfile | null => {
+            profileFetchFailed = true;
+            return null;
+          }),
+          locationApi.getAddresses().catch(() => {
+            addressesFetchFailed = true;
+            return [] as CustomerAddress[];
+          }),
           manageDeliveryApi.getManageDelivery().catch(() => null),
           accountApi.getOrders({ limit: 5, page: 1 }).catch(() => ({ success: false, orders: [] })),
         ]);
@@ -182,9 +245,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (!authData || !authData.id) return null;
 
-        if (profileData) {
+        const profileData =
+          fetchedProfile ||
+          (profileFetchFailed
+            ? getCacheData<CustomerProfile>(`profile:${authData.id}`) ?? null
+            : null);
+
+        if (fetchedProfile || !profileFetchFailed) {
           setIsProfileLoaded(true);
-          setCacheData(`profile:${authData.id}`, profileData);
+        }
+        if (fetchedProfile) {
+          setCacheData(`profile:${authData.id}`, fetchedProfile);
         }
 
         const hasOrders = Boolean(ordersRes && ordersRes.orders && ordersRes.orders.length > 0);
@@ -197,7 +268,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           manageDeliveryRes?.activePlan || hasOrders || hasPendingPurchases
         );
 
-        const normalized = normalizeCustomerUser(authData, profileData, addresses, hasActivePlan, userRef.current);
+        const normalized = normalizeCustomerUser(
+          authData as UserDataInput,
+          profileData,
+          addresses,
+          hasActivePlan,
+          userRef.current,
+          { profileFetchFailed, addressesFetchFailed }
+        );
         return normalized;
       } finally {
         if (inFlightProfilePromiseRef.current === holder.promise) {
@@ -287,8 +365,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!tokenStorage.getRefreshToken() && !tokenStorage.getAccessToken()) {
         sessionEpochRef.current += 1;
         inFlightProfilePromiseRef.current = null;
-        ordersApi.clearCache();
-        walletApi.clearCache();
+        clearClientAuthCaches();
         if (typeof window !== "undefined") {
           fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
         }
@@ -304,8 +381,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (isDefiniteRefreshRejection(err)) {
         sessionEpochRef.current += 1;
         inFlightProfilePromiseRef.current = null;
-        ordersApi.clearCache();
-        walletApi.clearCache();
+        clearClientAuthCaches();
         tokenStorage.clearTokens();
         setUser(null);
         setIsProfileLoaded(false);
@@ -340,13 +416,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (event.type === "ended") {
           sessionEpochRef.current += 1;
           inFlightProfilePromiseRef.current = null;
-          ordersApi.clearCache();
-          walletApi.clearCache();
+          clearClientAuthCaches();
           setUser(null);
           setIsProfileLoaded(false);
           setStatus("unauthenticated");
           setAuthError(null);
-          clearAllCache();
           return;
         }
 
@@ -370,12 +444,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     sessionEpochRef.current += 1;
     inFlightProfilePromiseRef.current = null;
-    ordersApi.clearCache();
-    walletApi.clearCache();
     try {
       const currentId = userRef.current?.id;
       if (currentId) clearUserCache(currentId);
-      clearAllCache();
+      clearClientAuthCaches();
       await authApi.logout();
       await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     } catch (err) {

@@ -11,6 +11,7 @@ export interface CustomerUser {
   avatarUrl?: string;
   gender?: string;
   dob?: string;
+  membershipType?: "NORMAL" | "VIP";
   createdAt?: string;
   updatedAt?: string;
   onboardingStep?: "profile_pending" | "location_pending" | "plan_pending" | "complete";

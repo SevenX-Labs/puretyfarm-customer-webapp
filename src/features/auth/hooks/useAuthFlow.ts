@@ -4,9 +4,63 @@ import { useState, useRef, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { authApi } from "../api/authApi";
-import { AuthStep } from "../types";
-import { profileApi } from "@/features/profile/api/profileApi";
-import { locationApi } from "@/features/location/api/locationApi";
+import { AuthStep, VerifyOtpResponse } from "../types";
+
+function hasPlaceholderUserName(name?: string | null): boolean {
+  if (!name) return true;
+  const trimmed = name.trim();
+  const lower = trimmed.toLowerCase();
+  return (
+    trimmed.length === 0 ||
+    trimmed.startsWith("Customer (") ||
+    lower === "customer" ||
+    lower === "customer user"
+  );
+}
+
+function sanitizePostAuthRedirect(redirectUrl: string): string {
+  if (!redirectUrl || !redirectUrl.startsWith("/") || redirectUrl.startsWith("//")) {
+    return "/account";
+  }
+  if (redirectUrl.startsWith("/auth") || redirectUrl.startsWith("/login")) {
+    return "/account";
+  }
+  if (redirectUrl.startsWith("/onboarding")) {
+    // Allow explicit plan purchase intents (e.g. /onboarding?step=3&plan=trial),
+    // but route generic onboarding redirects to /account for existing users.
+    return redirectUrl.includes("plan=") ? redirectUrl : "/account";
+  }
+  return redirectUrl;
+}
+
+function resolvePostAuthDestination(
+  u: { name?: string | null; onboardingStep?: string } | null | undefined,
+  redirectUrl: string,
+  verifyMeta?: Pick<VerifyOtpResponse, "isNewUser" | "onboardingStep">
+): string {
+  const authoritativeStep = verifyMeta?.onboardingStep || u?.onboardingStep;
+
+  if (verifyMeta?.isNewUser === true || authoritativeStep === "profile_pending") {
+    return "/onboarding?step=1";
+  }
+  if (authoritativeStep === "location_pending") {
+    return "/onboarding?step=2";
+  }
+  if (authoritativeStep === "plan_pending") {
+    return "/dashboard";
+  }
+  if (authoritativeStep === "complete") {
+    return sanitizePostAuthRedirect(redirectUrl);
+  }
+
+  // Fallback only when onboardingStep is absent on both verify response and user:
+  // only route to onboarding if user object explicitly shows a placeholder name.
+  if (u && hasPlaceholderUserName(u.name)) {
+    return "/onboarding?step=1";
+  }
+
+  return sanitizePostAuthRedirect(redirectUrl);
+}
 
 export function useAuthFlow() {
   const router = useRouter();
@@ -31,40 +85,14 @@ export function useAuthFlow() {
   // Prefetch destinations for instant routing
   useEffect(() => {
     router.prefetch("/account");
-    router.prefetch("/onboarding?step=1");
+    router.prefetch("/dashboard");
   }, [router]);
-
-  // Helper to check if user has not completed onboarding
-  const isPendingOnboarding = (u: typeof user) => {
-    if (!u) return true;
-    const hasValidName =
-      u.name &&
-      !u.name.startsWith("Customer (") &&
-      u.name.toLowerCase() !== "customer" &&
-      u.name.toLowerCase() !== "customer user" &&
-      u.name.trim() !== "";
-    if (!hasValidName) return true;
-    const step = u.onboardingStep as string | undefined;
-    return step === "profile_pending" || step === "location_pending" || step === "plan_pending";
-  };
 
   // Route existing sessions: only after session is confirmed authenticated
   useEffect(() => {
     if (status === "authenticated" && user && step === "phone") {
-      const isPending = isPendingOnboarding(user);
-
-      if (isPending) {
-        if (user.onboardingStep === "location_pending") {
-          router.replace("/onboarding?step=2");
-        } else if (user.onboardingStep === "plan_pending") {
-          router.replace("/dashboard");
-        } else {
-          router.replace("/onboarding?step=1");
-        }
-      } else {
-        const dest = redirectUrl && redirectUrl !== "/onboarding" && redirectUrl !== "/auth" ? redirectUrl : "/account";
-        router.replace(dest);
-      }
+      const dest = resolvePostAuthDestination(user, redirectUrl);
+      router.replace(dest);
     }
   }, [status, user, step, redirectUrl, router]);
 
@@ -99,11 +127,7 @@ export function useAuthFlow() {
   };
 
   const redirectLoggedInUser = () => {
-    if (isPendingOnboarding(user)) {
-      router.replace("/onboarding?step=1");
-    } else {
-      router.replace("/account");
-    }
+    router.replace(resolvePostAuthDestination(user, redirectUrl));
   };
 
   // Step 1: Send OTP
@@ -189,26 +213,23 @@ export function useAuthFlow() {
         return;
       }
 
-      // When user is newly verified or logging in, check onboarding status immediately
-      const refreshedUserPromise = refreshUser();
-      let refreshedUser: any = null;
+      // Await the authoritative user/profile state cleanly (no 3s fallback to onboarding).
+      setSuccessMessage("Verified! Loading your account...");
+      let refreshedUser = null;
       try {
-        refreshedUser = await Promise.race([
-          refreshedUserPromise,
-          new Promise((resolve) => setTimeout(() => resolve(null), 3000)),
-        ]);
+        refreshedUser = await refreshUser();
       } catch {
         refreshedUser = null;
       }
 
-      // If refreshedUser is still pending or not loaded in time, treat as pending onboarding
-      const isPending = refreshedUser ? isPendingOnboarding(refreshedUser) : true;
-
-      const targetUrl = isPending
-        ? "/onboarding?step=1"
-        : redirectUrl && redirectUrl !== "/onboarding" && redirectUrl !== "/auth"
-        ? redirectUrl
-        : "/account";
+      const targetUrl = resolvePostAuthDestination(
+        refreshedUser || data.user,
+        redirectUrl,
+        {
+          isNewUser: data.isNewUser,
+          onboardingStep: data.onboardingStep,
+        }
+      );
 
       setSuccessMessage("Authentication successful! Redirecting...");
       router.replace(targetUrl);
