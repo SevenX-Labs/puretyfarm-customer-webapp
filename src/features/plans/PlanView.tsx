@@ -24,6 +24,7 @@ import {
   CalendarX,
 } from "lucide-react";
 import { MonthlyUpgradeModal } from "./components/MonthlyUpgradeModal";
+import { VipPlanSection } from "@/features/vip/components/VipPlanSection";
 import { SubscriptionStatusCard } from "./components/SubscriptionStatusCard";
 import { UpcomingDeliveriesList } from "./components/UpcomingDeliveriesList";
 import { CustomerHeader } from "@/components/pf/layout/CustomerHeader";
@@ -1366,6 +1367,9 @@ export function PlanView() {
               </div>
             </div>
           </section>
+
+          {/* 4th Plan: VIP Membership Plan (acts identically to Monthly) */}
+          <VipPlanSection />
         </div>
       )}
 

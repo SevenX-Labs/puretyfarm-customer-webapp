@@ -5,6 +5,7 @@ import { m } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { Address } from "@/types/models";
 import { PLANS, PlanDefinition } from "@/features/plans";
+import { VipPlanSection } from "@/features/vip/components/VipPlanSection";
 import {
   plansApi,
   PlanOverviewItem,
@@ -658,6 +659,9 @@ function PlanStepComponent({
           })}
         </div>
       )}
+
+      {/* 4th Plan: VIP Membership Plan (acts identically to Monthly) */}
+      <VipPlanSection compact />
 
       {/* Subscription Panel Dialog - mounted only when opened */}
       {isPanelOpen && (
