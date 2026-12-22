@@ -478,7 +478,7 @@ function PaymentStepComponent({
             onPayOnline();
           }}
           title="Verify Email for Online Payment"
-          description="PhonePe requires a verified email address on your account to proceed with online payment."
+          description="Cashfree requires a verified email address on your account to proceed with online payment."
           successMessage="Email verified successfully! Resuming payment..."
         />
       )}

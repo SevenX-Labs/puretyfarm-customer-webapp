@@ -626,7 +626,7 @@ function WalletContent() {
       await paymentsApi.retryPayment({ transactionId }, { autoRedirect: true });
     } catch (err: any) {
       console.error("Payment retry failed:", err);
-      setErrorBanner({ message: err?.message || "Failed to retry PhonePe payment." });
+      setErrorBanner({ message: err?.message || "Failed to retry Cashfree payment." });
     } finally {
       setIsProcessing(false);
     }

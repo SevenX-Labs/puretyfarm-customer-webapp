@@ -430,7 +430,7 @@ export function MonthlyUpgradeModal({
                     <div className="flex items-start gap-1.5">
                       <AlertCircle size={14} className="shrink-0 text-rose-600 mt-0.5" />
                       <p className="text-[11px] text-rose-900 font-semibold leading-snug">
-                        Wallet balance (₹{walletBalanceRupees.toFixed(0)}) is lower than this plan total (₹{pricingResult.totalPrice.toFixed(0)}). Click &ldquo;Pay Online &amp; Upgrade&rdquo; below to complete checkout via PhonePe, or switch to Doorstep Cash:
+                        Wallet balance (₹{walletBalanceRupees.toFixed(0)}) is lower than this plan total (₹{pricingResult.totalPrice.toFixed(0)}). Click &ldquo;Pay Online &amp; Upgrade&rdquo; below to complete checkout via Cashfree, or switch to Doorstep Cash:
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pt-1">

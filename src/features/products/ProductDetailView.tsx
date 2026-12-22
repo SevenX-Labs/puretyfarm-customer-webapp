@@ -487,7 +487,7 @@ export function ProductDetailView({ slug }: { slug: string }) {
               </div>
               <div className="flex items-center gap-1.5">
                 <ShieldCheck size={14} className="text-[var(--pf-brown)] shrink-0" />
-                <span>Wallet, PhonePe & COD</span>
+                <span>Wallet, Online & COD</span>
               </div>
             </div>
           </div>

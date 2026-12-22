@@ -494,7 +494,7 @@ export function PaymentResultView() {
             <div className="flex items-center justify-between py-1 border-b border-[#FAF3EA]">
               <span className="text-[#8C7A6B]">Payment Method</span>
               <span className="font-semibold text-[#1A1008]">
-                Online Payment (PhonePe Gateway)
+                Online Payment (Cashfree Gateway)
               </span>
             </div>
 
@@ -552,7 +552,7 @@ export function PaymentResultView() {
               )}
             </div>
             <p className="text-xs sm:text-sm text-[#6B584C] max-w-md mx-auto leading-relaxed">
-              PhonePe is confirming your transaction. If money was deducted, your order will be confirmed automatically once settled.
+              Cashfree is confirming your transaction. If money was deducted, your order will be confirmed automatically once settled.
             </p>
           </div>
 
@@ -674,7 +674,7 @@ export function PaymentResultView() {
             </div>
             <p className="text-xs sm:text-sm text-[#6B584C] max-w-md mx-auto leading-relaxed">
               {error ||
-                "We received your return from PhonePe. Your transaction status is being recorded and will update shortly."}
+                "We received your return from Cashfree. Your transaction status is being recorded and will update shortly."}
             </p>
           </div>
 

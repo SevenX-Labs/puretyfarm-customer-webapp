@@ -17,7 +17,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (
         !path.startsWith("/login") &&
         !path.startsWith("/auth") &&
-        !path.startsWith("/payment/result")
+        !path.startsWith("/payment/result") &&
+        !path.startsWith("/payment/cashfree")
       ) {
         router.replace(`/login?redirect=${encodeURIComponent(path)}`);
       }
@@ -43,7 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (status !== "authenticated") {
     const path = pathname || "";
-    if (path.startsWith("/payment/result")) {
+    if (path.startsWith("/payment/result") || path.startsWith("/payment/cashfree")) {
       return (
         <div className="pf-app min-h-screen flex">
           <main className="flex-1 min-w-0 pb-[88px] md:pb-0">

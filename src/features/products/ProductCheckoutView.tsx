@@ -391,7 +391,7 @@ export function ProductCheckoutView({ slug }: { slug: string }) {
             </div>
           </label>
 
-          {/* Option B: Online Payment (PhonePe / UPI / Card) */}
+          {/* Option B: Online Payment (Cashfree / UPI / Card) */}
           <label
             className={`block rounded-2xl border p-4 cursor-pointer transition-all ${
               paymentMethod === "ONLINE"
@@ -410,10 +410,10 @@ export function ProductCheckoutView({ slug }: { slug: string }) {
               <div>
                 <div className="flex items-center gap-2 font-bold text-sm text-[var(--pf-text)]">
                   <CreditCard size={16} className="text-[var(--pf-brown)]" />
-                  <span>Online Payment (UPI / PhonePe / Cards)</span>
+                  <span>Online Payment (UPI / Cards / NetBanking)</span>
                 </div>
                 <p className="text-xs text-[var(--pf-text-secondary)] mt-1">
-                  Pay securely via PhonePe checkout using any UPI app, debit/credit card, or net banking.
+                  Pay securely via Cashfree checkout using any UPI app, debit/credit card, or net banking.
                 </p>
               </div>
             </div>
@@ -472,7 +472,7 @@ export function ProductCheckoutView({ slug }: { slug: string }) {
               <>
                 <Loader2 size={16} className="animate-spin" />
                 <span>
-                  {paymentMethod === "ONLINE" ? "Redirecting to PhonePe..." : "Placing Order..."}
+                  {paymentMethod === "ONLINE" ? "Redirecting to Cashfree..." : "Placing Order..."}
                 </span>
               </>
             ) : paymentMethod === "ONLINE" ? (

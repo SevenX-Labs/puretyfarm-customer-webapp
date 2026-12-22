@@ -58,7 +58,7 @@ export interface PaymentRecord {
   id: string;
   transactionId: string;
   providerPaymentId?: string | null;
-  provider?: "PHONEPE" | string;
+  provider?: "CASHFREE" | "PHONEPE" | "PAYU" | string;
   purpose?: PaymentPurpose;
   paymentMethod: PaymentMethod;
   amountPaise: number;

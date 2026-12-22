@@ -203,7 +203,7 @@ export function useAccountData() {
             const amt = (res.payment.amountPaise / 100).toFixed(0);
             if (res.requiresAdminApproval || res.payment.walletCredit?.status === "PENDING") {
               setWalletSuccessMsg(
-                `Payment Successful — ₹${amt} reached PhonePe. Wallet Credit Awaiting Approval: the admin will approve shortly and your balance will update automatically.`
+                `Payment Successful — ₹${amt} reached Cashfree. Wallet Credit Awaiting Approval: the admin will approve shortly and your balance will update automatically.`
               );
             } else {
               setWalletSuccessMsg(
