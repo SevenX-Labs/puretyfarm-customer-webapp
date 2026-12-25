@@ -109,6 +109,27 @@ export function SubscriptionStatusCard({
         {` · ${rupees(s.sellingPricePerLitrePaise)} per litre`}
       </p>
 
+      {s.walletReminder && (
+        <div
+          role="status"
+          className="mt-4 rounded-[12px] border border-rose-300 bg-rose-50 p-3 text-[13px] text-rose-900"
+        >
+          <p className="font-bold">
+            Your wallet is low. Add {rupees(s.walletReminder.shortfallPaise)} for your next month of milk.
+          </p>
+          <p className="mt-0.5">
+            Monthly plan {rupees(s.walletReminder.monthlyPaise)}
+            {s.walletReminder.outstandingPaise > 0 &&
+              ` + unpaid deliveries ${rupees(s.walletReminder.outstandingPaise)}`}
+            {s.walletReminder.walletBalancePaise > 0 &&
+              ` − wallet balance ${rupees(s.walletReminder.walletBalancePaise)}`}
+            . Next delivery is on {s.walletReminder.nextDeliveryDate}.
+            {s.walletReminder.creditApproved &&
+              ` Deliveries are approved until ${s.walletReminder.creditApprovedUntil}; their cost will be taken from your next recharge.`}
+          </p>
+        </div>
+      )}
+
       <div className="mt-5 rounded-[12px] border border-[var(--pf-border)] bg-[var(--pf-surface-soft)] px-4">
         {isPerDelivery && (
           <StatusRow
@@ -137,7 +158,7 @@ export function SubscriptionStatusCard({
           tone={s.schedulingStatus === "SCHEDULED" ? "success" : "neutral"}
           detail={
             s.startDate
-              ? `${s.startDate} to ${s.endDate ?? "—"}`
+              ? `${s.startDate} to ${s.endDate ?? "—"}${s.autoRenew ? " · renews automatically every month" : ""}`
               : "Your first delivery date is set when the plan is approved"
           }
         />
@@ -187,9 +208,13 @@ export function SubscriptionStatusCard({
         </div>
       )}
 
-      {isPerDelivery && (funding.status !== "CONFIRMED" || s.outstandingPaise > 0) && (
+      {isPerDelivery && (funding.status !== "CONFIRMED" || s.outstandingPaise > 0 || s.walletReminder) && (
         <Link
-          href="/wallet"
+          href={
+            s.walletReminder
+              ? `/wallet?amount=${Math.ceil(s.walletReminder.shortfallPaise / 100)}`
+              : "/wallet"
+          }
           className="mt-4 inline-flex items-center gap-2 text-[13px] font-bold text-[var(--pf-text)] underline hover:no-underline"
         >
           <Wallet size={15} />

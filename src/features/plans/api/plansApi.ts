@@ -69,6 +69,21 @@ export interface CustomerSubscriptionSummary {
   };
   chargedPaise: number;
   outstandingPaise: number;
+  /** A new 30-day cycle follows automatically. Absent on older server builds. */
+  autoRenew?: boolean;
+  /** Set when the wallet cannot cover dues plus the next delivery. */
+  walletReminder?: {
+    nextDeliveryDate: string;
+    nextDeliveryPaise: number;
+    outstandingPaise: number;
+    walletBalancePaise: number;
+    /** Cost of a full 30-day cycle. */
+    monthlyPaise: number;
+    /** Dues plus a full month, less the balance. */
+    shortfallPaise: number;
+    creditApprovedUntil: string | null;
+    creditApproved: boolean;
+  } | null;
 }
 
 export interface PlansOverviewResponse {
