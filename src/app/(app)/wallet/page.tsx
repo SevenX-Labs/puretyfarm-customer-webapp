@@ -462,13 +462,9 @@ function WalletContent() {
 
     const amountPaise = Math.round(parsedRupees * 100);
 
-    // Spec min/max check: default 100 paise (₹1) to 100,000,000 paise (₹10,00,000)
+    // Minimum 100 paise (₹1); there is no per-top-up maximum
     if (amountPaise < 100) {
       setErrorBanner({ message: "Minimum wallet top-up is ₹1 (100 paise)." });
-      return;
-    }
-    if (amountPaise > 100000000) {
-      setErrorBanner({ message: "Maximum single top-up allowed is ₹10,00,000." });
       return;
     }
 
@@ -586,7 +582,7 @@ function WalletContent() {
         setActiveTab("PAYMENTS");
       } else if (code === "INVALID_CREDIT_AMOUNT") {
         setErrorBanner({
-          message: "The top-up amount is outside the allowed bounds. Please enter between ₹1 and ₹10,000.",
+          message: typeof msg === "string" ? msg : "Please enter a valid top-up amount.",
         });
       } else {
         setErrorBanner({
@@ -1058,8 +1054,8 @@ function WalletContent() {
             onSubmit={(e) => {
               e.preventDefault();
               const num = parseFloat(customAmount);
-              if (isNaN(num) || num < 1 || num > 10000) {
-                setErrorBanner({ message: "Please enter a valid amount between ₹1 and ₹10,000." });
+              if (isNaN(num) || num < 1) {
+                setErrorBanner({ message: "Please enter a valid amount of at least ₹1." });
                 return;
               }
               setShowTopupModal(true);
@@ -1074,11 +1070,10 @@ function WalletContent() {
                 <input
                   type="number"
                   min="1"
-                  max="10000"
                   step="1"
                   value={customAmount}
                   onChange={(e) => handleCustomAmountChange(e.target.value)}
-                  placeholder="Custom amount (₹1 – ₹10,000)"
+                  placeholder="Custom amount (min ₹1)"
                   className="w-full pl-7 pr-4 py-2.5 sm:py-3 rounded-2xl border border-[#D5C7B8] focus:border-[#5C1B13] focus:ring-2 focus:ring-[#5C1B13]/15 bg-white text-xs sm:text-sm font-semibold text-[#1A1008] placeholder:text-[#8C7A6B]/60 focus:outline-none transition-all"
                 />
               </div>
@@ -1089,8 +1084,7 @@ function WalletContent() {
                 type="submit"
                 disabled={
                   !customAmount ||
-                  parseFloat(customAmount) < 1 ||
-                  parseFloat(customAmount) > 10000
+                  parseFloat(customAmount) < 1
                 }
                 className="rounded-2xl px-5 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-bold bg-[#5C1B13] hover:bg-[#48150f] text-white flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-all shrink-0 whitespace-nowrap"
               >
