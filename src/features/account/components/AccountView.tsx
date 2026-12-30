@@ -157,7 +157,7 @@ export function AccountView() {
     <div
       className="min-h-screen w-full max-w-full overflow-x-hidden relative flex flex-col bg-cover bg-center bg-no-repeat bg-fixed selection:bg-[#5C1B13]/15 selection:text-[#5C1B13]"
       style={{
-        backgroundImage: "url('/account-bg.png')",
+        backgroundImage: "url('/account-bg.webp')",
       }}
     >
       {/* ─── FLOATING TOP NAVBAR ─── */}

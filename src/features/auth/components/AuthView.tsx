@@ -84,7 +84,7 @@ export function AuthView() {
       className="min-h-screen min-h-[100dvh] lg:h-svh lg:overflow-hidden isolate flex w-full flex-1 flex-col justify-center overflow-x-hidden overflow-y-auto bg-[#fae7cb] bg-[length:max(100%,500px)_auto] sm:bg-[length:100%_auto] md:bg-cover bg-bottom md:bg-center bg-no-repeat text-[#24130f] pt-[72px] sm:pt-[80px] lg:pt-[86px] pb-6 sm:pb-8 lg:pb-6"
       style={{
         backgroundImage:
-          "url('/newimge/Sepia%20Countryside%20Farm%20Panorama.png')",
+          "url('/newimge/Sepia%20Countryside%20Farm%20Panorama.webp')",
       }}
     >
       <div className="relative z-10 mx-auto my-auto flex flex-1 w-full max-w-[1360px] flex-col items-center justify-center gap-4 px-3 sm:px-6 md:grid md:grid-cols-[minmax(0,1fr)_minmax(340px,410px)] lg:grid-cols-[minmax(0,1fr)_minmax(380px,440px)] xl:grid-cols-[minmax(0,1fr)_460px] md:items-center lg:gap-8 xl:gap-12 md:max-h-[calc(100svh-5.8rem)]">

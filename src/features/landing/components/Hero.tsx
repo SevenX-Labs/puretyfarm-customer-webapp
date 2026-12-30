@@ -54,11 +54,11 @@ export function Hero() {
         <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
           {/* Full-bleed cinematic photo from documentation/images/herobg.png */}
           <Image
-            src="/herobg.png"
+            src="/herobg.webp"
             alt="PuretyFarm Pure A2 Gir Cow Milk on Scenic Raipur Farmland"
             fill
             priority
-            quality={95}
+            quality={82}
             className="object-cover object-[68%_46%] lg:object-[68%_46%] select-none pointer-events-none"
           />
 
