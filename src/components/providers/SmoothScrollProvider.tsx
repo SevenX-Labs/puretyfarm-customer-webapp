@@ -1,24 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, createContext, useContext, type ReactNode } from "react";
+import type Lenis from "lenis";
 
-type LenisInstance = {
-  scrollTo: (
-    target: string | number | HTMLElement,
-    options?: {
-      offset?: number;
-      duration?: number;
-      immediate?: boolean;
-      easing?: (t: number) => number;
-    }
-  ) => void;
-  on: (event: string, cb: () => void) => void;
-  raf: (time: number) => void;
-  resize: () => void;
-  stop: () => void;
-  start: () => void;
-  destroy: () => void;
-};
+type LenisInstance = Lenis;
 
 interface LenisContextType {
   lenis: LenisInstance | null;
