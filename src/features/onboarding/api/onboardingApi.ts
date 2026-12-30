@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/api/client";
 import { Address } from "@/types/models";
 import { profileApi } from "@/features/profile/api/profileApi";
+import { locationApi } from "@/features/location/api/locationApi";
 import { plansApi } from "@/features/plans/api/plansApi";
 import {
   ServiceabilityCheckRequest,
@@ -13,7 +14,40 @@ import {
 
 export const onboardingApi = {
   async getAddresses(): Promise<{ success: boolean; addresses: Address[]; error?: string }> {
-    return apiClient.get<{ success: boolean; addresses: Address[]; error?: string }>("/api/addresses");
+    try {
+      const list = await locationApi.getAddresses();
+      return {
+        success: true,
+        addresses: (Array.isArray(list) ? list : []).map((a, idx) => ({
+          id: a.id,
+          userId: a.userId,
+          fullName: a.fullName,
+          phone: a.mobile,
+          houseNumber: a.houseNumber,
+          buildingName: a.buildingName,
+          streetName: a.streetName,
+          street: [a.houseNumber, a.buildingName, a.streetName]
+            .filter(Boolean)
+            .join(", "),
+          locality: a.area,
+          landmark: a.landmark,
+          stateId: a.stateId,
+          cityId: a.cityId,
+          areaId: a.areaId,
+          city: a.city,
+          pincode: a.pincode,
+          isDefault: idx === 0,
+          isServiceable: true,
+          createdAt: a.createdAt,
+        })),
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        addresses: [],
+        error: err?.message || "Failed to load addresses.",
+      };
+    }
   },
 
   async updateProfile(payload: {
@@ -29,17 +63,13 @@ export const onboardingApi = {
       const firstName = parts[0] || "Customer";
       const lastName = parts.slice(1).join(" ") || "User";
 
-      const savePromise = profileApi.saveProfile({
+      await profileApi.saveProfile({
         firstName,
         lastName,
         gender: payload.gender,
         dateOfBirth: payload.dob,
         whatsappNumber: payload.whatsappNumber,
       });
-
-      const localPatchPromise = apiClient.patch<{ success: boolean }>("/api/me", payload).catch(() => {});
-
-      await savePromise;
 
       if (payload.avatarUrl && payload.avatarUrl.startsWith("data:image/")) {
         try {
@@ -49,7 +79,6 @@ export const onboardingApi = {
         }
       }
 
-      await localPatchPromise;
       return { success: true, message: "Profile saved successfully." };
     } catch (err: any) {
       const errorMsg =
@@ -71,8 +100,11 @@ export const onboardingApi = {
     return apiClient.post<ServiceabilityCheckResponse>("/api/serviceability/check", payload);
   },
 
-  async saveAddress(payload: SaveAddressRequest): Promise<SaveAddressResponse> {
-    return apiClient.post<SaveAddressResponse>("/api/addresses", payload);
+  async saveAddress(_payload: SaveAddressRequest): Promise<SaveAddressResponse> {
+    return {
+      success: false,
+      error: "Please save your address through the location selector.",
+    } as SaveAddressResponse;
   },
 
   async joinWaitlist(payload: {

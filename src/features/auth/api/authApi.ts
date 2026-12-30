@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/api/client";
 import { refreshSession } from "@/lib/auth/refreshSession";
 import { tokenStorage } from "@/lib/auth/tokenStorage";
+import { profileApi } from "@/features/profile/api/profileApi";
 import {
   SendOtpRequest,
   SendOtpResponse,
@@ -214,6 +215,30 @@ export const authApi = {
    * Profile update helper for onboarding and account management
    */
   async updateProfile(payload: UpdateProfileRequest): Promise<UpdateProfileResponse> {
-    return apiClient.patch<UpdateProfileResponse>("/api/me", payload);
+    try {
+      const parts = (payload.name || "").trim().split(/\s+/).filter(Boolean);
+      const firstName = parts[0] || "Customer";
+      const lastName = parts.slice(1).join(" ") || "User";
+
+      await profileApi.saveProfile({
+        firstName,
+        lastName,
+        gender: payload.gender,
+        dateOfBirth: payload.dob,
+        whatsappNumber: payload.whatsappNumber,
+      });
+
+      return {
+        success: true,
+        message: "Profile updated successfully.",
+      };
+    } catch (err: any) {
+      const rawMsg =
+        err?.data?.message || err?.message || "Failed to update profile.";
+      return {
+        success: false,
+        error: Array.isArray(rawMsg) ? rawMsg.join(", ") : String(rawMsg),
+      };
+    }
   },
 };

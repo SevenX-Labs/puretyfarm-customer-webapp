@@ -40,6 +40,14 @@ export function AddressModal({
   const [selectedCityId, setSelectedCityId] = useState("");
   const [selectedAreaId, setSelectedAreaId] = useState("");
 
+  // Sync selected IDs when modal opens for add/edit
+  useEffect(() => {
+    if (!isOpen) return;
+    setSelectedStateId(addressForm.stateId || "");
+    setSelectedCityId(addressForm.cityId || "");
+    setSelectedAreaId(addressForm.areaId || "");
+  }, [isOpen, editingAddress?.id]);
+
   // Load States
   useEffect(() => {
     if (!isOpen) return;
@@ -47,8 +55,9 @@ export function AddressModal({
       try {
         const stateList = await locationApi.getStates();
         setStates(stateList);
-        if (stateList.length === 1) {
+        if (!addressForm.stateId && stateList.length === 1) {
           setSelectedStateId(stateList[0].id);
+          onChangeForm({ ...addressForm, stateId: stateList[0].id });
         }
       } catch (err) {
         console.warn("Failed to load states:", err);
@@ -68,8 +77,18 @@ export function AddressModal({
       try {
         const cityList = await locationApi.getCities(selectedStateId);
         setCities(cityList);
+        const keepExisting = cityList.some((c) => c.id === selectedCityId);
+        if (keepExisting) {
+          return;
+        }
         if (cityList.length === 1) {
           setSelectedCityId(cityList[0].id);
+          onChangeForm({
+            ...addressForm,
+            stateId: selectedStateId,
+            cityId: cityList[0].id,
+            city: cityList[0].name,
+          });
         } else {
           setSelectedCityId("");
         }
@@ -91,6 +110,9 @@ export function AddressModal({
       try {
         const areaList = await locationApi.getAreas(selectedCityId);
         setAreas(areaList);
+        if (selectedAreaId && !areaList.some((a) => a.id === selectedAreaId)) {
+          setSelectedAreaId("");
+        }
       } catch (err) {
         console.warn("Failed to load areas:", err);
       }
@@ -98,16 +120,42 @@ export function AddressModal({
     fetchAreas();
   }, [selectedCityId]);
 
+  const handleStateChange = (stateId: string) => {
+    setSelectedStateId(stateId);
+    setSelectedCityId("");
+    setSelectedAreaId("");
+    onChangeForm({
+      ...addressForm,
+      stateId,
+      cityId: "",
+      areaId: "",
+    });
+  };
+
+  const handleCityChange = (cityId: string) => {
+    setSelectedCityId(cityId);
+    setSelectedAreaId("");
+    const chosenCity = cities.find((c) => c.id === cityId);
+    onChangeForm({
+      ...addressForm,
+      stateId: selectedStateId,
+      cityId,
+      areaId: "",
+      city: chosenCity?.name || addressForm.city,
+    });
+  };
+
   const handleAreaChange = (areaId: string) => {
     setSelectedAreaId(areaId);
     const chosen = areas.find((a) => a.id === areaId);
-    if (chosen) {
-      onChangeForm({
-        ...addressForm,
-        locality: chosen.name,
-        pincode: chosen.pincode || addressForm.pincode,
-      });
-    }
+    onChangeForm({
+      ...addressForm,
+      stateId: selectedStateId,
+      cityId: selectedCityId,
+      areaId,
+      locality: chosen?.name || addressForm.locality,
+      pincode: chosen?.pincode || addressForm.pincode,
+    });
   };
 
   return (
@@ -144,7 +192,8 @@ export function AddressModal({
                   <div className="grid grid-cols-3 gap-2">
                     <select
                       value={selectedStateId}
-                      onChange={(e) => setSelectedStateId(e.target.value)}
+                      required={!editingAddress}
+                      onChange={(e) => handleStateChange(e.target.value)}
                       className="px-2 py-1.5 rounded-lg border border-[#E8DFD4] bg-white text-[11px] font-semibold text-[#1A1008] focus:outline-none"
                     >
                       <option value="">State</option>
@@ -157,7 +206,8 @@ export function AddressModal({
 
                     <select
                       value={selectedCityId}
-                      onChange={(e) => setSelectedCityId(e.target.value)}
+                      required={!editingAddress}
+                      onChange={(e) => handleCityChange(e.target.value)}
                       disabled={!selectedStateId}
                       className="px-2 py-1.5 rounded-lg border border-[#E8DFD4] bg-white text-[11px] font-semibold text-[#1A1008] focus:outline-none disabled:opacity-50"
                     >
@@ -171,6 +221,7 @@ export function AddressModal({
 
                     <select
                       value={selectedAreaId}
+                      required={!editingAddress}
                       onChange={(e) => handleAreaChange(e.target.value)}
                       disabled={!selectedCityId}
                       className="px-2 py-1.5 rounded-lg border border-[#E8DFD4] bg-white text-[11px] font-semibold text-[#1A1008] focus:outline-none disabled:opacity-50"

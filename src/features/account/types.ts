@@ -13,9 +13,15 @@ export type AccountTab =
 export interface AddressFormData {
   fullName: string;
   phone: string;
+  houseNumber?: string;
+  buildingName?: string;
+  streetName?: string;
   street: string;
   locality: string;
   landmark: string;
+  stateId?: string;
+  cityId?: string;
+  areaId?: string;
   city: string;
   pincode: string;
   isDefault: boolean;

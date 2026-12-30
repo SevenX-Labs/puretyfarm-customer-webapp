@@ -204,33 +204,13 @@ export function AvatarUpload({
 
       if (!blob) throw new Error("Failed to compress image.");
 
-      let serverUploadedUrl = "";
-
-      if (tokenStorage.getAccessToken()) {
-        try {
-          const profile = await profileApi.uploadAvatar(blob);
-          if (profile?.profileImageUrl) {
-            serverUploadedUrl = profile.profileImageUrl;
-          }
-        } catch (err) {
-          console.warn("Direct avatar upload warning, trying local proxy:", err);
-        }
-      }
-
+      const profile = await profileApi.uploadAvatar(blob);
+      const serverUploadedUrl = profile?.profileImageUrl || "";
       if (!serverUploadedUrl) {
-        const formData = new FormData();
-        formData.append("file", blob, `avatar_${Date.now()}.webp`);
-        const res = await fetch("/api/upload/avatar", {
-          method: "POST",
-          body: formData,
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.success && data.avatarUrl) {
-          serverUploadedUrl = data.avatarUrl;
-        }
+        throw new Error("Server did not return an uploaded avatar URL.");
       }
 
-      const finalUrl = serverUploadedUrl || localDataUrl;
+      const finalUrl = serverUploadedUrl;
       setAvatarUrl(finalUrl);
       onUploaded(finalUrl);
       setUser((prev) => (prev ? { ...prev, avatarUrl: finalUrl } : null));
@@ -250,10 +230,7 @@ export function AvatarUpload({
     setUser((prev) => (prev ? { ...prev, avatarUrl: "" } : null));
 
     try {
-      if (tokenStorage.getAccessToken()) {
-        await profileApi.removeAvatar().catch(() => {});
-      }
-      await fetch("/api/upload/avatar", { method: "DELETE" }).catch(() => {});
+      await profileApi.removeAvatar();
       await refreshUser().catch(() => {});
     } catch (err) {
       console.error("Failed to remove avatar on server:", err);

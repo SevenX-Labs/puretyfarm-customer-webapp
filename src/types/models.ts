@@ -25,9 +25,15 @@ export interface Address {
   fullName: string;
   phone: string;
   alternatePhone?: string;
+  houseNumber?: string;
+  buildingName?: string;
+  streetName?: string;
   street: string;
   locality: string;
   landmark?: string;
+  stateId?: string;
+  cityId?: string;
+  areaId?: string;
   city: string;
   pincode: string;
   addressType?: "Home" | "Work" | "Other";

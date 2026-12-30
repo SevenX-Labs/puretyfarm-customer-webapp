@@ -477,9 +477,15 @@ export function useAccountData() {
     setAddressForm({
       fullName: user?.name || "",
       phone: user?.phone || "",
+      houseNumber: "",
+      buildingName: "",
+      streetName: "",
       street: "",
       locality: "",
       landmark: "",
+      stateId: "",
+      cityId: "",
+      areaId: "",
       city: "Raipur",
       pincode: "492001",
       isDefault: addresses.length === 0,
@@ -492,9 +498,15 @@ export function useAccountData() {
     setAddressForm({
       fullName: addr.fullName,
       phone: addr.phone,
+      houseNumber: addr.houseNumber || "",
+      buildingName: addr.buildingName || "",
+      streetName: addr.streetName || "",
       street: addr.street,
       locality: addr.locality,
       landmark: addr.landmark || "",
+      stateId: addr.stateId || "",
+      cityId: addr.cityId || "",
+      areaId: addr.areaId || "",
       city: addr.city,
       pincode: addr.pincode,
       isDefault: addr.isDefault,
@@ -508,7 +520,11 @@ export function useAccountData() {
 
     try {
       if (editingAddress) {
-        const res = await accountApi.updateAddress(editingAddress.id, addressForm);
+        const res = await accountApi.updateAddress(
+          editingAddress.id,
+          addressForm,
+          editingAddress.street
+        );
         if (res.success) {
           setShowAddressModal(false);
           await fetchAddresses();
@@ -544,15 +560,8 @@ export function useAccountData() {
     }
   };
 
-  const handleSetDefaultAddress = async (addr: Address) => {
-    try {
-      const res = await accountApi.updateAddress(addr.id, { isDefault: true });
-      if (res.success) {
-        await fetchAddresses();
-      }
-    } catch (err) {
-      console.error(err);
-    }
+  const handleSetDefaultAddress = async (_addr: Address) => {
+    alert("Your first saved address is automatically used as the default delivery address.");
   };
 
   // Place Quick Sample Order
@@ -777,13 +786,7 @@ export function useAccountData() {
 
     setSubUpdating(true);
     try {
-      const data = await accountApi.createSubscription({
-        planId: "monthly",
-        planName: "Monthly Subscription",
-        price: customDetails.price,
-        dailyQuantity: customDetails.dailyQuantity,
-      });
-
+      const data = await accountApi.getSubscription();
       if (data.success) {
         setSubscription(data.subscription);
       }
@@ -855,12 +858,7 @@ export function useAccountData() {
         }
       }
 
-      const data = await accountApi.createSubscription({
-        planId,
-        planName: planDetails.name,
-        price: quote ? Math.round(quote.totalSellingAmount / 100) : planDetails.price,
-        dailyQuantity: planDetails.dailyQuantity,
-      });
+      const data = await accountApi.getSubscription();
 
       if (data.success) {
         setSubscription(data.subscription);

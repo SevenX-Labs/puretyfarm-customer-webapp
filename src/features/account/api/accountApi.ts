@@ -1,4 +1,3 @@
-import { apiClient } from "@/lib/api/client";
 import { profileApi } from "@/features/profile/api/profileApi";
 import { locationApi } from "@/features/location/api/locationApi";
 import { ordersApi } from "@/features/orders";
@@ -72,7 +71,11 @@ export const accountApi = {
       }
     }
 
-    return apiClient.post<OrderResponse>("/api/orders", orderPayload);
+    return {
+      success: false,
+      order: {} as any,
+      error: "Please select a plan delivery and address to place an order.",
+    };
   },
 
   async reorder(orderId: string, addressId?: string) {
@@ -88,50 +91,185 @@ export const accountApi = {
   },
 
   async getAddresses(): Promise<AddressesResponse> {
-    try {
-      const addresses = await locationApi.getAddresses();
-      if (addresses && Array.isArray(addresses)) {
-        return {
-          success: true,
-          addresses: addresses.map((a, idx) => ({
-            id: a.id,
-            userId: a.userId,
-            fullName: a.fullName,
-            phone: a.mobile,
-            street: `${a.houseNumber}, ${
-              a.buildingName ? a.buildingName + ", " : ""
-            }${a.streetName || ""}`.trim(),
-            locality: a.area,
-            landmark: a.landmark,
-            city: a.city,
-            pincode: a.pincode,
-            isDefault: idx === 0,
-            isServiceable: true,
-            createdAt: a.createdAt,
-          })),
-        };
-      }
-    } catch (err) {
-      console.warn("Direct address fetch error, falling back to local route:", err);
-    }
-    return apiClient.get<AddressesResponse>("/api/addresses");
+    const addresses = await locationApi.getAddresses();
+    const list = Array.isArray(addresses) ? addresses : [];
+    return {
+      success: true,
+      addresses: list.map((a, idx) => ({
+        id: a.id,
+        userId: a.userId,
+        fullName: a.fullName,
+        phone: a.mobile,
+        houseNumber: a.houseNumber,
+        buildingName: a.buildingName,
+        streetName: a.streetName,
+        street: [a.houseNumber, a.buildingName, a.streetName]
+          .filter(Boolean)
+          .join(", "),
+        locality: a.area,
+        landmark: a.landmark,
+        stateId: a.stateId,
+        cityId: a.cityId,
+        areaId: a.areaId,
+        city: a.city,
+        pincode: a.pincode,
+        isDefault: idx === 0,
+        isServiceable: true,
+        createdAt: a.createdAt,
+      })),
+    };
   },
 
   async createAddress(addressForm: AddressFormData): Promise<AddressResponse> {
-    return apiClient.post<AddressResponse>("/api/addresses", addressForm);
+    if (!addressForm.stateId || !addressForm.cityId || !addressForm.areaId) {
+      return {
+        success: false,
+        address: {} as any,
+        error: "Please select your State, City, and Area/Hub.",
+      };
+    }
+
+    const houseNumber = (addressForm.houseNumber || addressForm.street || "").trim();
+    if (!houseNumber) {
+      return {
+        success: false,
+        address: {} as any,
+        error: "Please enter your house, flat, or street details.",
+      };
+    }
+
+    const cleanPin = addressForm.pincode
+      ? addressForm.pincode.replace(/\D/g, "").slice(0, 10)
+      : undefined;
+
+    try {
+      const created = await locationApi.createAddress({
+        fullName: addressForm.fullName.trim(),
+        mobile: addressForm.phone.trim(),
+        houseNumber: houseNumber.slice(0, 100),
+        buildingName: addressForm.buildingName?.trim() || undefined,
+        streetName: addressForm.streetName?.trim() || undefined,
+        landmark: addressForm.landmark?.trim() || undefined,
+        stateId: addressForm.stateId,
+        cityId: addressForm.cityId,
+        areaId: addressForm.areaId,
+        pincode: cleanPin && cleanPin.length >= 4 ? cleanPin : undefined,
+      });
+
+      return {
+        success: true,
+        message: "Delivery address saved.",
+        address: {
+          id: created.id,
+          userId: created.userId,
+          fullName: created.fullName,
+          phone: created.mobile,
+          houseNumber: created.houseNumber,
+          buildingName: created.buildingName,
+          streetName: created.streetName,
+          street: [created.houseNumber, created.buildingName, created.streetName]
+            .filter(Boolean)
+            .join(", "),
+          locality: created.area,
+          landmark: created.landmark,
+          stateId: created.stateId,
+          cityId: created.cityId,
+          areaId: created.areaId,
+          city: created.city,
+          pincode: created.pincode,
+          isDefault: false,
+          isServiceable: true,
+          createdAt: created.createdAt,
+        },
+      };
+    } catch (err: any) {
+      const msg = err?.data?.message || err?.message || "Failed to save address.";
+      return {
+        success: false,
+        address: {} as any,
+        error: Array.isArray(msg) ? msg.join(", ") : String(msg),
+      };
+    }
   },
 
-  async updateAddress(id: string, addressForm: Partial<AddressFormData>): Promise<AddressResponse> {
-    return apiClient.patch<AddressResponse>(`/api/addresses/${id}`, addressForm);
+  async updateAddress(
+    id: string,
+    addressForm: Partial<AddressFormData>,
+    originalStreet?: string
+  ): Promise<AddressResponse> {
+    const payload: Record<string, string | undefined> = {};
+
+    if (addressForm.fullName !== undefined && addressForm.fullName.trim()) {
+      payload.fullName = addressForm.fullName.trim();
+    }
+    if (addressForm.phone !== undefined && addressForm.phone.trim()) {
+      payload.mobile = addressForm.phone.trim();
+    }
+    if (
+      addressForm.street !== undefined &&
+      addressForm.street.trim() &&
+      addressForm.street.trim() !== (originalStreet || "").trim()
+    ) {
+      payload.houseNumber = addressForm.street.trim().slice(0, 100);
+      payload.buildingName = "";
+      payload.streetName = "";
+    } else if (addressForm.houseNumber !== undefined && addressForm.houseNumber.trim()) {
+      payload.houseNumber = addressForm.houseNumber.trim().slice(0, 100);
+    }
+    if (addressForm.landmark !== undefined) {
+      payload.landmark = addressForm.landmark.trim();
+    }
+    if (addressForm.stateId) payload.stateId = addressForm.stateId;
+    if (addressForm.cityId) payload.cityId = addressForm.cityId;
+    if (addressForm.areaId) payload.areaId = addressForm.areaId;
+    if (addressForm.pincode !== undefined) {
+      const cleanPin = addressForm.pincode.replace(/\D/g, "").slice(0, 10);
+      if (cleanPin.length >= 4) {
+        payload.pincode = cleanPin;
+      }
+    }
+
+    try {
+      const updated = await locationApi.updateAddress(id, payload);
+      return {
+        success: true,
+        message: "Address updated successfully.",
+        address: {
+          id: updated.id,
+          userId: updated.userId,
+          fullName: updated.fullName,
+          phone: updated.mobile,
+          houseNumber: updated.houseNumber,
+          buildingName: updated.buildingName,
+          streetName: updated.streetName,
+          street: [updated.houseNumber, updated.buildingName, updated.streetName]
+            .filter(Boolean)
+            .join(", "),
+          locality: updated.area,
+          landmark: updated.landmark,
+          stateId: updated.stateId,
+          cityId: updated.cityId,
+          areaId: updated.areaId,
+          city: updated.city,
+          pincode: updated.pincode,
+          isDefault: false,
+          isServiceable: true,
+          createdAt: updated.createdAt,
+        },
+      };
+    } catch (err: any) {
+      const msg = err?.data?.message || err?.message || "Failed to update address.";
+      return {
+        success: false,
+        address: {} as any,
+        error: Array.isArray(msg) ? msg.join(", ") : String(msg),
+      };
+    }
   },
 
   async deleteAddress(id: string): Promise<{ success: boolean; message?: string }> {
-    try {
-      await locationApi.deleteAddress(id);
-      return { success: true, message: "Address deleted successfully." };
-    } catch {
-      return apiClient.delete<{ success: boolean; message?: string }>(`/api/addresses/${id}`);
-    }
+    await locationApi.deleteAddress(id);
+    return { success: true, message: "Address deleted successfully." };
   },
 
   async getSubscription(): Promise<SubscriptionResponse> {
@@ -245,13 +383,13 @@ export const accountApi = {
     }
   },
 
-  async createSubscription(payload: {
+  async createSubscription(_payload: {
     planId: string;
     planName: string;
     price: number;
     dailyQuantity: string;
   }): Promise<SubscriptionResponse> {
-    return apiClient.post<SubscriptionResponse>("/api/subscription", payload);
+    return this.getSubscription();
   },
 
   async updateProfile(payload: {
@@ -283,7 +421,6 @@ export const accountApi = {
         }
       }
 
-      await apiClient.patch("/api/me", payload).catch(() => {});
       return { success: true, message: "Profile updated successfully." };
     } catch (err: any) {
       const errorMsg =
