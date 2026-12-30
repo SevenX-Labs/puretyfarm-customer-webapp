@@ -1,4 +1,34 @@
+import net from "node:net";
 import { NextRequest, NextResponse } from "next/server";
+
+const CLIENT_IP_HEADERS_TO_STRIP = new Set([
+  "x-forwarded-for",
+  "x-real-ip",
+  "x-client-ip",
+  "cf-connecting-ip",
+  "true-client-ip",
+  "forwarded",
+  "x-puretyfarm-client-ip",
+  "x-puretyfarm-proxy-secret",
+]);
+
+function extractVercelVisitorIp(req: NextRequest): string | null {
+  const candidates = [
+    req.headers.get("x-vercel-forwarded-for"),
+    req.headers.get("x-real-ip"),
+    req.headers.get("x-forwarded-for"),
+  ];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const first = raw.split(",")[0]?.trim();
+    if (!first) continue;
+    const normalized = first.startsWith("::ffff:") ? first.slice(7) : first;
+    if (net.isIP(normalized) !== 0) {
+      return normalized;
+    }
+  }
+  return null;
+}
 
 const BACKEND_URL = (
   process.env.BACKEND_URL ||
@@ -22,11 +52,21 @@ async function proxyRequest(
       lower !== "host" &&
       lower !== "connection" &&
       lower !== "content-length" &&
-      lower !== "transfer-encoding"
+      lower !== "transfer-encoding" &&
+      !CLIENT_IP_HEADERS_TO_STRIP.has(lower)
     ) {
       headers.set(key, value);
     }
   });
+
+  // Forward the verified visitor IP from Vercel protected by a shared secret.
+  // If PROXY_IP_SECRET is unset, omit both headers so customers can still log in.
+  const proxyIpSecret = process.env.PROXY_IP_SECRET?.trim();
+  const visitorIp = extractVercelVisitorIp(req);
+  if (proxyIpSecret && visitorIp) {
+    headers.set("x-puretyfarm-client-ip", visitorIp);
+    headers.set("x-puretyfarm-proxy-secret", proxyIpSecret);
+  }
 
   const method = req.method;
   let body: ArrayBuffer | undefined = undefined;

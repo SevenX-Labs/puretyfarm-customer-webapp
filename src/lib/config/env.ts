@@ -25,6 +25,7 @@ const serverEnvSchema = clientEnvSchema.extend({
   GEOAPIFY_API_KEY: z.string().optional(),
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_SECRET_KEY: z.string().min(1).optional(),
+  PROXY_IP_SECRET: z.string().min(16).optional(),
   BACKEND_URL: z.string().url().default("https://api-puretyfarm.onrender.com"),
 });
 
@@ -49,6 +50,7 @@ function validateEnv() {
     GEOAPIFY_API_KEY: process.env.GEOAPIFY_API_KEY,
     SUPABASE_URL: process.env.SUPABASE_URL,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+    PROXY_IP_SECRET: process.env.PROXY_IP_SECRET,
     BACKEND_URL: process.env.BACKEND_URL || "https://api-puretyfarm.onrender.com",
   };
 
