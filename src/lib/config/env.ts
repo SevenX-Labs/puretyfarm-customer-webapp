@@ -7,7 +7,7 @@ const clientEnvSchema = z.object({
   NEXT_PUBLIC_PLAY_STORE_URL: z
     .string()
     .url()
-    .default("https://play.google.com/store/apps/details?id=com.puretyfarm.customer"),
+    .default("https://play.google.com/store/apps/details?id=in.puretyfarm.app"),
   NEXT_PUBLIC_WHATSAPP_NUMBER: z.string().default("917587347266"),
   NEXT_PUBLIC_WHATSAPP_DISPLAY: z.string().default("+91 75873 47266"),
   NEXT_PUBLIC_PHONE_NUMBER: z.string().default("+916260310919"),

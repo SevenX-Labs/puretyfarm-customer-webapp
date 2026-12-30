@@ -1,5 +1,6 @@
 // CTA action helpers and link generators
 import { ENV } from "@/config/env";
+import { FLAGS } from "@/config/flags";
 import { trackContact, trackInitiateCheckout } from "@/lib/analytics/metaPixel";
 
 export function handleTrialClick(): void {
@@ -14,6 +15,7 @@ export function handleTrialClick(): void {
 }
 
 export function handleDownloadClick(): void {
+  if (!FLAGS.SHOW_APP_FEATURES) return;
   if (typeof window !== "undefined") {
     window.location.href = ENV.PLAY_STORE_URL;
   }

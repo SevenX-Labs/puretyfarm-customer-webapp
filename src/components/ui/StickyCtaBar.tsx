@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "./Button";
-import { handleTrialClick, handleDownloadClick } from "@/lib/cta";
+import { FLAGS } from "@/config/flags";
+import { handleDownloadClick } from "@/lib/cta";
 
 export function StickyCtaBar() {
   const [isVisible, setIsVisible] = useState(false);
@@ -44,15 +45,17 @@ export function StickyCtaBar() {
             Start My 7-Day Trial
           </Button>
         </Link>
-        <Button
-          variant="secondary"
-          size="md"
-          fullWidth
-          onClick={handleDownloadClick}
-          className="h-11 text-xs font-bold"
-        >
-          Download App
-        </Button>
+        {FLAGS.SHOW_APP_FEATURES && (
+          <Button
+            variant="secondary"
+            size="md"
+            fullWidth
+            onClick={handleDownloadClick}
+            className="h-11 text-xs font-bold"
+          >
+            Download App
+          </Button>
+        )}
       </div>
     </div>
   );
