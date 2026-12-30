@@ -107,27 +107,22 @@ export const onboardingApi = {
     } as SaveAddressResponse;
   },
 
-  async joinWaitlist(payload: {
+  async joinWaitlist(_payload: {
     phone: string;
     pincode?: string;
     locality?: string;
   }): Promise<{ success: boolean; message?: string; error?: string }> {
-    return apiClient.post<{ success: boolean; message?: string; error?: string }>(
-      "/api/waitlist",
-      payload
-    );
+    return {
+      success: false,
+      error: "Waitlist requests are currently handled via WhatsApp.",
+    };
   },
 
-  async completePlanSelection(payload: CompletePlanRequest): Promise<CompletePlanResponse> {
-    try {
-      return await apiClient.post<CompletePlanResponse>("/api/onboarding/complete-plan", payload);
-    } catch (err) {
-      console.warn("Local complete-plan route notification skipped:", err);
-      return {
-        success: true,
-        message: "Plan selected successfully.",
-        redirectStep: "complete",
-      };
-    }
+  async completePlanSelection(_payload: CompletePlanRequest): Promise<CompletePlanResponse> {
+    return {
+      success: true,
+      message: "Plan selected successfully.",
+      redirectStep: "complete",
+    };
   },
 };
