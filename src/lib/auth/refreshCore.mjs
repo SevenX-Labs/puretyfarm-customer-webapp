@@ -1,4 +1,5 @@
 export function isDefiniteRefreshRejection(error) {
+  if (error?.status === 429) return false;
   if (error?.status === 401) return true;
   const code = String(error?.code || "").toLowerCase();
   const message = String(error?.message || "").toLowerCase();

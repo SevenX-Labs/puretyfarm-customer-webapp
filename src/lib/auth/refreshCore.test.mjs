@@ -169,6 +169,22 @@ test("5xx errors preserve the refresh token after bounded retries", async () => 
   assert.equal(harness.getRefreshToken(), "refresh-0");
 });
 
+test("429 too many requests never clears the refresh token or logs out", async () => {
+  let attempts = 0;
+  const harness = createHarness({
+    requestRefresh: async () => {
+      attempts += 1;
+      const error = new Error("Too many requests after token expired window");
+      error.status = 429;
+      throw error;
+    },
+  });
+  await assert.rejects(harness.core.refresh(), { status: 429 });
+  assert.equal(attempts, 1);
+  assert.equal(harness.getClearCount(), 0);
+  assert.equal(harness.getRefreshToken(), "refresh-0");
+});
+
 test("a 401 on the replay ends the session without another refresh loop", async () => {
   const harness = createHarness();
   let replayCount = 0;
