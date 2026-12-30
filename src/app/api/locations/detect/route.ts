@@ -14,7 +14,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const apiKey = process.env.GEOAPIFY_API_KEY || "da65ab7210454aafa4d7c81ddf804041";
+    const apiKey = process.env.GEOAPIFY_API_KEY?.trim();
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "Location detection service is not configured." },
+        { status: 503 }
+      );
+    }
     const res = await fetch(
       `https://api.geoapify.com/v1/geocode/reverse?lat=${latitude}&lon=${longitude}&apiKey=${apiKey}`
     );

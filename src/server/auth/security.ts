@@ -1,7 +1,13 @@
 import "server-only";
 import crypto from "crypto";
 
-const OTP_SECRET = process.env.AUTH_SECRET || "puretyfarm-secret-key-32-chars-long!";
+function getOtpSecret(): string {
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (!secret) {
+    throw new Error("AUTH_SECRET environment variable is required.");
+  }
+  return secret;
+}
 const OTP_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
 const RESEND_COOLDOWN_MS = 30 * 1000; // 30 seconds
 const MAX_VERIFICATION_ATTEMPTS = 5;
@@ -72,7 +78,7 @@ export function generateSecureOtp(): string {
  */
 export function hashOtp(phone: string, code: string): string {
   return crypto
-    .createHmac("sha256", OTP_SECRET)
+    .createHmac("sha256", getOtpSecret())
     .update(`${phone}:${code}`)
     .digest("hex");
 }

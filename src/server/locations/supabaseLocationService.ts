@@ -1,8 +1,15 @@
-const SUPABASE_URL =
-  process.env.SUPABASE_URL || "https://pggwlhletpnrexdggqnv.supabase.co";
-const SUPABASE_SECRET_KEY =
-  process.env.SUPABASE_SECRET_KEY ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBnZ3dsaGxldHBucmV4ZGdncW52Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MDg0MDU3MCwiZXhwIjoyMTA2NDE2NTcwfQ.pkG9tHrqVye_1tNk8Z5jyxDCvGzR9QCdvrR-tSVyeo4";
+function getSupabaseConfig(): { url: string; secretKey: string } {
+  const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
+
+  if (!url || !secretKey) {
+    throw new Error(
+      "Missing required environment variables: SUPABASE_URL and SUPABASE_SECRET_KEY."
+    );
+  }
+
+  return { url, secretKey };
+}
 
 export interface StateItem {
   id: string;
@@ -24,16 +31,17 @@ export interface AreaItem {
 
 async function fetchLocationRows(
   source: string,
-  urls: string[]
+  paths: string[]
 ): Promise<Record<string, unknown>[]> {
+  const { url: supabaseUrl, secretKey } = getSupabaseConfig();
   let lastError: unknown = null;
 
-  for (const url of urls) {
+  for (const path of paths) {
     try {
-      const res = await fetch(url, {
+      const res = await fetch(`${supabaseUrl}${path}`, {
         headers: {
-          apikey: SUPABASE_SECRET_KEY,
-          Authorization: "Bearer " + SUPABASE_SECRET_KEY,
+          apikey: secretKey,
+          Authorization: "Bearer " + secretKey,
         },
         cache: "no-store",
       });
@@ -60,8 +68,8 @@ async function fetchLocationRows(
 
 export async function fetchStatesFromSupabase(): Promise<StateItem[]> {
   const rows = await fetchLocationRows("fetchStatesFromSupabase", [
-    `${SUPABASE_URL}/rest/v1/states?select=id,name,isActive&isActive=eq.true&order=name.asc`,
-    `${SUPABASE_URL}/rest/v1/states?select=id,name,isActive:is_active&is_active=eq.true&order=name.asc`,
+    `/rest/v1/states?select=id,name,isActive&isActive=eq.true&order=name.asc`,
+    `/rest/v1/states?select=id,name,isActive:is_active&is_active=eq.true&order=name.asc`,
   ]);
 
   return rows
@@ -79,8 +87,8 @@ export async function fetchCitiesFromSupabase(
 
   const encodedStateId = encodeURIComponent(stateId);
   const rows = await fetchLocationRows("fetchCitiesFromSupabase", [
-    `${SUPABASE_URL}/rest/v1/cities?select=id,name,stateId,isActive&isActive=eq.true&stateId=eq.${encodedStateId}&order=name.asc`,
-    `${SUPABASE_URL}/rest/v1/cities?select=id,name,stateId:state_id,isActive:is_active&is_active=eq.true&state_id=eq.${encodedStateId}&order=name.asc`,
+    `/rest/v1/cities?select=id,name,stateId,isActive&isActive=eq.true&stateId=eq.${encodedStateId}&order=name.asc`,
+    `/rest/v1/cities?select=id,name,stateId:state_id,isActive:is_active&is_active=eq.true&state_id=eq.${encodedStateId}&order=name.asc`,
   ]);
 
   return rows
@@ -97,8 +105,8 @@ export async function fetchAreasFromSupabase(cityId: string): Promise<AreaItem[]
 
   const encodedCityId = encodeURIComponent(cityId);
   const rows = await fetchLocationRows("fetchAreasFromSupabase", [
-    `${SUPABASE_URL}/rest/v1/areas?select=id,name,cityId,pincode,isActive&isActive=eq.true&cityId=eq.${encodedCityId}&order=name.asc`,
-    `${SUPABASE_URL}/rest/v1/areas?select=id,name,cityId:city_id,pincode,isActive:is_active&is_active=eq.true&city_id=eq.${encodedCityId}&order=name.asc`,
+    `/rest/v1/areas?select=id,name,cityId,pincode,isActive&isActive=eq.true&cityId=eq.${encodedCityId}&order=name.asc`,
+    `/rest/v1/areas?select=id,name,cityId:city_id,pincode,isActive:is_active&is_active=eq.true&city_id=eq.${encodedCityId}&order=name.asc`,
   ]);
 
   return rows

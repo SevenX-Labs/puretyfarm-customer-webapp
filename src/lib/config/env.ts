@@ -17,11 +17,14 @@ const clientEnvSchema = z.object({
 });
 
 const serverEnvSchema = clientEnvSchema.extend({
-  AUTH_SECRET: z.string().min(16).default("puretyfarm-production-jwt-secret-key-min-32-chars!"),
+  AUTH_SECRET: z.string().min(32).optional(),
   OTP_PROVIDER: z.enum(["console", "msg91", "twilio"]).default("console"),
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
   GEOCODER_PROVIDER: z.enum(["nominatim", "google"]).default("nominatim"),
   GOOGLE_MAPS_API_KEY: z.string().optional(),
+  GEOAPIFY_API_KEY: z.string().optional(),
+  SUPABASE_URL: z.string().url().optional(),
+  SUPABASE_SECRET_KEY: z.string().min(1).optional(),
   BACKEND_URL: z.string().url().default("https://api-puretyfarm.onrender.com"),
 });
 
@@ -43,6 +46,9 @@ function validateEnv() {
     BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
     GEOCODER_PROVIDER: process.env.GEOCODER_PROVIDER,
     GOOGLE_MAPS_API_KEY: process.env.GOOGLE_MAPS_API_KEY,
+    GEOAPIFY_API_KEY: process.env.GEOAPIFY_API_KEY,
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
     BACKEND_URL: process.env.BACKEND_URL || "https://api-puretyfarm.onrender.com",
   };
 

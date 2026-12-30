@@ -7,7 +7,10 @@ export const SESSION_COOKIE_NAME = "pf_session";
 const SESSION_DURATION_SECONDS = 30 * 24 * 60 * 60; // 30 days
 
 function getSecretKey(): Uint8Array {
-  const secret = process.env.AUTH_SECRET || "puretyfarm-production-jwt-secret-key-min-32-chars!";
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (!secret) {
+    throw new Error("AUTH_SECRET environment variable is required.");
+  }
   return new TextEncoder().encode(secret);
 }
 
@@ -63,20 +66,6 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
 }
 
 /**
- * Decodes bearer token payload without throwing
- */
-function decodeBearerPayload(token: string): any {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return null;
-    const json = Buffer.from(parts[1], "base64url").toString("utf-8");
-    return JSON.parse(json);
-  } catch {
-    return null;
-  }
-}
-
-/**
  * Cookie options conforming strictly to security requirements
  */
 export function getSessionCookieOptions() {
@@ -112,16 +101,6 @@ export async function getCurrentSession(): Promise<SessionPayload | null> {
       const bearerToken = authHeader.slice(7).trim();
       const verified = await verifySessionToken(bearerToken);
       if (verified) return verified;
-
-      // Also support NestJS JWT format (where userId is in 'sub')
-      const payload = decodeBearerPayload(bearerToken);
-      if (payload && (payload.sub || payload.userId)) {
-        return {
-          userId: String(payload.sub || payload.userId),
-          phone: String(payload.phone || payload.mobile || ""),
-          name: String(payload.name || "Customer"),
-        };
-      }
     }
 
     return null;
