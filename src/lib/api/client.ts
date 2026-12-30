@@ -30,8 +30,6 @@ function resolveUrl(path: string): string {
   const isInternalNextRoute =
     cleanPath.startsWith("/api/locations") ||
     cleanPath.startsWith("/api/serviceability") ||
-    cleanPath.startsWith("/api/auth/send-otp") ||
-    cleanPath.startsWith("/api/auth/verify-otp") ||
     cleanPath.startsWith("/api/auth/logout") ||
     cleanPath.startsWith("/api/upload");
 
