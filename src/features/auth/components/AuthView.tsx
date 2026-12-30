@@ -58,7 +58,7 @@ export function AuthView() {
     authStatus,
   } = useAuthFlow();
 
-  if (authStatus === "loading" || authStatus === "authenticated") {
+  if (authStatus === "authenticated") {
     return (
       <main className="min-h-screen min-h-[100dvh] flex flex-1 items-center justify-center bg-[#f3dfc0]">
         <div className="w-8 h-8 rounded-full border-2 border-[#5C1B13] border-t-transparent animate-spin" />
@@ -89,10 +89,7 @@ export function AuthView() {
     >
       <div className="relative z-10 mx-auto my-auto flex flex-1 w-full max-w-[1360px] flex-col items-center justify-center gap-4 px-3 sm:px-6 md:grid md:grid-cols-[minmax(0,1fr)_minmax(340px,410px)] lg:grid-cols-[minmax(0,1fr)_minmax(380px,440px)] xl:grid-cols-[minmax(0,1fr)_460px] md:items-center lg:gap-8 xl:gap-12 md:max-h-[calc(100svh-5.8rem)]">
         <section className="relative isolate hidden w-full self-stretch md:flex md:flex-col md:justify-center">
-          <m.div
-            initial={{ opacity: 0, x: -16 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.45, ease: "easeOut" }}
+          <div
             className="relative z-10 max-w-[580px] lg:pl-1"
           >
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#7a2417]/25 bg-[#fffaf1]/90 px-3.5 py-1 text-[11px] sm:text-[11.5px] font-semibold text-[#6e2217] shadow-xs backdrop-blur-xs">
@@ -136,15 +133,12 @@ export function AuthView() {
                 </div>
               ))}
             </div>
-          </m.div>
+          </div>
         </section>
 
         <div className="w-full max-w-[390px] min-[420px]:max-w-[410px] sm:max-w-[430px] md:max-w-none md:justify-self-end">
-          <m.section
+          <section
             aria-label="Sign in to PuretyFarm"
-            initial={{ opacity: 0, y: 12, scale: 0.99 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
             className="relative isolate flex flex-col justify-center overflow-hidden rounded-[22px] sm:rounded-[24px] border border-[#e7ddd0]/90 bg-[#fffdf8] px-5 py-5 sm:px-6 sm:py-5 lg:px-7 lg:py-6 xl:px-8 xl:py-7 shadow-[0_16px_50px_rgba(64,37,18,0.12)]"
           >
             <div
@@ -299,7 +293,7 @@ export function AuthView() {
                 </p>
               </div>
             </div>
-          </m.section>
+          </section>
         </div>
       </div>
     </main>
