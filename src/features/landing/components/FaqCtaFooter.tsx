@@ -1,8 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useState } from "react";
 import { useScrollReveal, useStaggerReveal } from "@/lib/animations";
 import { FiChevronDown } from "react-icons/fi";
 import { FaLeaf } from "react-icons/fa6";
@@ -17,44 +15,7 @@ function FaqItem({
   isOpen: boolean;
   onToggle: () => void;
 }) {
-  const answerRef = useRef<HTMLDivElement>(null);
   const BadgeIcon = item.badge.icon;
-
-  useEffect(() => {
-    const el = answerRef.current;
-    if (!el) return;
-
-    gsap.killTweensOf(el);
-
-    if (isOpen) {
-      gsap.set(el, { height: "auto" });
-      const h = el.scrollHeight;
-      gsap.fromTo(
-        el,
-        { height: 0, opacity: 0 },
-        {
-          height: h,
-          opacity: 1,
-          duration: 0.35,
-          ease: "power2.out",
-          onComplete: () => {
-            gsap.set(el, { height: "auto" });
-          },
-        }
-      );
-    } else {
-      gsap.to(el, {
-        height: 0,
-        opacity: 0,
-        duration: 0.25,
-        ease: "power2.in",
-      });
-    }
-
-    return () => {
-      gsap.killTweensOf(el);
-    };
-  }, [isOpen]);
 
   return (
     <div
@@ -109,22 +70,24 @@ function FaqItem({
 
       {/* Accordion Answer Content */}
       <div
-        ref={answerRef}
-        className="overflow-hidden"
-        style={{ height: isOpen ? "auto" : 0 }}
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+          isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
       >
-        <div className="px-4 sm:px-6 pb-5 pt-0 sm:pt-0">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1 sm:pt-2 border-t border-[#F2EAE0]/70 pl-0 sm:pl-14">
-            <p className="text-[#5C4E44] text-[14.5px] sm:text-[15.5px] leading-relaxed max-w-xl">
-              {item.answer}
-            </p>
+        <div className="overflow-hidden">
+          <div className="px-4 sm:px-6 pb-5 pt-0 sm:pt-0">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1 sm:pt-2 border-t border-[#F2EAE0]/70 pl-0 sm:pl-14">
+              <p className="text-[#5C4E44] text-[14.5px] sm:text-[15.5px] leading-relaxed max-w-xl">
+                {item.answer}
+              </p>
 
-            {/* Badge placed inside answer block when OPEN (matching card 01 in the mockup) */}
-            <div
-              className={`self-start sm:self-end shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold ${item.badge.bg} ${item.badge.border} ${item.badge.text} border shadow-2xs`}
-            >
-              <BadgeIcon className="w-3.5 h-3.5 shrink-0" />
-              <span>{item.badge.label}</span>
+              {/* Badge placed inside answer block when OPEN (matching card 01 in the mockup) */}
+              <div
+                className={`self-start sm:self-end shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold ${item.badge.bg} ${item.badge.border} ${item.badge.text} border shadow-2xs`}
+              >
+                <BadgeIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>{item.badge.label}</span>
+              </div>
             </div>
           </div>
         </div>

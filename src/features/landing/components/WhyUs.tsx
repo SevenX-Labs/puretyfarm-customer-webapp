@@ -277,11 +277,7 @@ export function WhyUs() {
       </div>
 
       {/* ─── BOTTOM ACTION BANNER ─── */}
-      <m.div
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.5 }}
+      <div
         className="mt-12 sm:mt-16 p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#FAF3EA] via-white to-[#FAF3EA] border border-[#E8DFD4] shadow-sm max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left"
       >
         <div>
@@ -318,7 +314,7 @@ export function WhyUs() {
             <span>Ask on WhatsApp</span>
           </a>
         </div>
-      </m.div>
+      </div>
     </Section>
   );
 }

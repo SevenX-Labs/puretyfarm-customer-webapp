@@ -1,13 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState, createContext, useContext, type ReactNode } from "react";
-import Lenis from "lenis";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import "lenis/dist/lenis.css";
+
+type LenisInstance = {
+  scrollTo: (
+    target: string | number | HTMLElement,
+    options?: {
+      offset?: number;
+      duration?: number;
+      immediate?: boolean;
+      easing?: (t: number) => number;
+    }
+  ) => void;
+  on: (event: string, cb: () => void) => void;
+  raf: (time: number) => void;
+  resize: () => void;
+  stop: () => void;
+  start: () => void;
+  destroy: () => void;
+};
 
 interface LenisContextType {
-  lenis: Lenis | null;
+  lenis: LenisInstance | null;
   scrollTo: (
     target: string | number | HTMLElement,
     options?: { offset?: number; duration?: number; immediate?: boolean }
@@ -16,9 +30,33 @@ interface LenisContextType {
   start: () => void;
 }
 
+function getNavbarOffset(): number {
+  if (typeof window === "undefined") return -75;
+  return window.innerWidth < 768 ? -64 : -75;
+}
+
+function nativeScrollTo(
+  target: string | number | HTMLElement,
+  options?: { offset?: number; immediate?: boolean }
+) {
+  if (typeof window === "undefined") return;
+  const behavior: ScrollBehavior = options?.immediate ? "auto" : "smooth";
+  const offset = options?.offset ?? getNavbarOffset();
+
+  if (typeof target === "number") {
+    window.scrollTo({ top: target, behavior });
+    return;
+  }
+
+  const el = typeof target === "string" ? document.querySelector(target) : target;
+  if (!el) return;
+  const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY + offset);
+  window.scrollTo({ top, behavior });
+}
+
 export const LenisContext = createContext<LenisContextType>({
   lenis: null,
-  scrollTo: () => {},
+  scrollTo: (target, options) => nativeScrollTo(target, options),
   stop: () => {},
   start: () => {},
 });
@@ -28,117 +66,157 @@ export function useLenis() {
 }
 
 export function SmoothScrollProvider({ children }: { children: ReactNode }) {
-  const lenisRef = useRef<Lenis | null>(null);
-  const [lenisInstance, setLenisInstance] = useState<Lenis | null>(null);
+  const lenisRef = useRef<LenisInstance | null>(null);
+  const [lenisInstance, setLenisInstance] = useState<LenisInstance | null>(null);
 
   useEffect(() => {
-    // Respect user's reduced-motion preference
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) {
-      return;
+    // Keep browser native scroll restoration so Back always restores scroll position.
+    if (typeof window !== "undefined" && "scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "auto";
     }
 
-    // Mark HTML for Lenis-controlled scrolling
-    document.documentElement.classList.add("lenis", "lenis-smooth");
-
-    // Initialize Lenis with optimized settings
-    // syncTouch: false keeps native 60-120Hz hardware-accelerated momentum scrolling on touchscreens
-    // while smoothWheel: true provides buttery smooth inertia for mousewheel on desktop.
-    const lenis = new Lenis({
-      duration: 1.1,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: "vertical",
-      gestureOrientation: "vertical",
-      smoothWheel: true,
-      wheelMultiplier: 1.0,
-      syncTouch: false, // Native touch scrolling on mobile eliminates input lag and sluggishness
-      autoRaf: false, // Driven by GSAP central ticker
-      overscroll: true,
-      autoResize: true,
-    });
-
-    lenisRef.current = lenis;
-    setLenisInstance(lenis);
-
-    // Ensure initial page load always starts cleanly at the top (Hero section)
-    if (typeof window !== "undefined") {
-      if ("scrollRestoration" in window.history) {
-        window.history.scrollRestoration = "manual";
-      }
-      // If the page was opened with a hash from a previous session, clean it up so it always shows Hero
-      if (window.location.hash) {
-        window.history.replaceState(null, "", window.location.pathname);
-      }
-      window.scrollTo(0, 0);
-      lenis.scrollTo(0, { immediate: true });
+    // Handle initial hash links (e.g. /#pricing) including dynamically loaded sections.
+    let hashCancelled = false;
+    let hashTimer: number | null = null;
+    if (typeof window !== "undefined" && window.location.hash) {
+      const hash = window.location.hash;
+      const tryScrollToHash = (attemptsLeft: number) => {
+        if (hashCancelled) return;
+        const el = document.querySelector(hash);
+        if (el) {
+          const offset = getNavbarOffset();
+          if (lenisRef.current) {
+            lenisRef.current.scrollTo(el as HTMLElement, { offset, immediate: true });
+          } else {
+            const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY + offset);
+            window.scrollTo({ top, behavior: "auto" });
+          }
+          return;
+        }
+        if (attemptsLeft > 0) {
+          hashTimer = window.setTimeout(() => tryScrollToHash(attemptsLeft - 1), 150);
+        }
+      };
+      tryScrollToHash(25);
     }
 
-    // Connect Lenis scroll to GSAP ScrollTrigger updates
-    lenis.on("scroll", ScrollTrigger.update);
-
-    // Synchronize requestAnimationFrame with GSAP's central ticker
-    const updateRaf = (time: number) => {
-      lenis.raf(time * 1000);
-    };
-    gsap.ticker.add(updateRaf);
-    gsap.ticker.lagSmoothing(0);
-
-    // Synchronize Lenis dimensions and ScrollTrigger positions on mobile resize & orientation change
-    const handleResize = () => {
-      lenis.resize();
-      ScrollTrigger.refresh();
-    };
-    window.addEventListener("resize", handleResize);
-
-    // Smooth scroll for internal anchor links (e.g. /#pricing, #why-puretyfarm, #how-it-works)
+    // Smooth scroll for internal anchor links (e.g. /#pricing, #how-it-works)
     const handleAnchorClick = (e: MouseEvent) => {
       const target = (e.target as HTMLElement).closest("a");
       if (!target) return;
       const href = target.getAttribute("href");
       if (!href) return;
 
-      // Handle clicking Brand Logo / Home link to smoothly scroll back to top
       if (href === "/" && (window.location.pathname === "/" || window.location.pathname === "")) {
         e.preventDefault();
-        lenis.scrollTo(0, {
-          offset: 0,
-          duration: 1.2,
-          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        });
+        if (lenisRef.current) {
+          lenisRef.current.scrollTo(0, {
+            offset: 0,
+            duration: 1.0,
+            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
         return;
       }
 
       const isInternalHash =
         href.startsWith("#") ||
-        (href.startsWith("/#") && (window.location.pathname === "/" || window.location.pathname === ""));
+        (href.startsWith("/#") &&
+          (window.location.pathname === "/" || window.location.pathname === ""));
 
       if (isInternalHash) {
         const hash = href.includes("#") ? href.substring(href.indexOf("#")) : "";
         if (!hash || hash === "#") return;
-
         const targetElement = document.querySelector(hash);
         if (targetElement) {
           e.preventDefault();
-          const isMobile = window.innerWidth < 768;
-          lenis.scrollTo(targetElement as HTMLElement, {
-            offset: isMobile ? -64 : -75, // Responsive offset for mobile and desktop floating navbar
-            duration: 1.2,
-            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-          });
+          const offset = getNavbarOffset();
+          window.history.replaceState(null, "", hash);
+          if (lenisRef.current) {
+            lenisRef.current.scrollTo(targetElement as HTMLElement, {
+              offset,
+              duration: 1.0,
+              easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+            });
+          } else {
+            nativeScrollTo(targetElement as HTMLElement, { offset });
+          }
         }
       }
     };
 
     document.addEventListener("click", handleAnchorClick);
 
+    // Only lazily load Lenis on desktop when reduced motion is off.
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isDesktop = window.innerWidth >= 1024;
+    let disposed = false;
+    let cleanupLenis: (() => void) | null = null;
+    let idleHandle: number | null = null;
+
+    if (!prefersReducedMotion && isDesktop) {
+      const startLenis = async () => {
+        if (disposed) return;
+        try {
+          const [{ default: Lenis }] = await Promise.all([
+            import("lenis"),
+            import("lenis/dist/lenis.css"),
+          ]);
+          if (disposed) return;
+
+          document.documentElement.classList.add("lenis", "lenis-smooth");
+          const lenis: LenisInstance = new Lenis({
+            duration: 1.1,
+            easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+            orientation: "vertical",
+            gestureOrientation: "vertical",
+            smoothWheel: true,
+            wheelMultiplier: 1.0,
+            syncTouch: false,
+            autoRaf: true,
+            overscroll: true,
+            autoResize: true,
+          });
+
+          lenisRef.current = lenis;
+          setLenisInstance(lenis);
+
+          const handleResize = () => lenis.resize();
+          window.addEventListener("resize", handleResize);
+
+          cleanupLenis = () => {
+            window.removeEventListener("resize", handleResize);
+            document.documentElement.classList.remove("lenis", "lenis-smooth");
+            lenis.destroy();
+            lenisRef.current = null;
+            setLenisInstance(null);
+          };
+        } catch {
+          // Native smooth scrolling remains active as fallback
+        }
+      };
+
+      const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+      if (ric) {
+        idleHandle = ric(() => void startLenis(), { timeout: 2500 });
+      } else {
+        idleHandle = window.setTimeout(() => void startLenis(), 1200);
+      }
+    }
+
     return () => {
-      window.removeEventListener("resize", handleResize);
+      hashCancelled = true;
+      if (hashTimer !== null) window.clearTimeout(hashTimer);
+      disposed = true;
       document.removeEventListener("click", handleAnchorClick);
-      document.documentElement.classList.remove("lenis", "lenis-smooth");
-      gsap.ticker.remove(updateRaf);
-      lenis.destroy();
-      lenisRef.current = null;
-      setLenisInstance(null);
+      if (idleHandle !== null) {
+        const cic = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+        if (cic) cic(idleHandle);
+        window.clearTimeout(idleHandle);
+      }
+      cleanupLenis?.();
     };
   }, []);
 
@@ -146,14 +224,17 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
     target: string | number | HTMLElement,
     options?: { offset?: number; duration?: number; immediate?: boolean }
   ) => {
-    const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
-    const defaultOffset = isMobile ? -64 : -75;
-    lenisRef.current?.scrollTo(target as HTMLElement, {
-      offset: options?.offset ?? defaultOffset,
-      duration: options?.duration ?? 1.2,
-      immediate: options?.immediate ?? false,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-    });
+    const offset = options?.offset ?? getNavbarOffset();
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(target as HTMLElement, {
+        offset,
+        duration: options?.duration ?? 1.0,
+        immediate: options?.immediate ?? false,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      });
+      return;
+    }
+    nativeScrollTo(target, { offset, immediate: options?.immediate });
   };
 
   const stop = () => lenisRef.current?.stop();

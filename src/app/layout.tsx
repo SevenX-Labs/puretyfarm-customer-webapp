@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Plus_Jakarta_Sans, Caveat, Manrope, DM_Serif_Display } from "next/font/google";
 import { ENV } from "@/config/env";
-import { SmoothScrollProvider } from "@/components/providers/SmoothScrollProvider";
 import { AuthProvider } from "@/context/AuthContext";
 import { MarketingMotion } from "@/components/layout/MarketingMotion";
 import { MetaPixel } from "@/components/analytics/MetaPixel";
@@ -222,11 +221,9 @@ export default function RootLayout({
           }}
           suppressHydrationWarning
         />
-        <SmoothScrollProvider>
-          <AuthProvider>
-            <MarketingMotion>{children}</MarketingMotion>
-          </AuthProvider>
-        </SmoothScrollProvider>
+        <AuthProvider>
+          <MarketingMotion>{children}</MarketingMotion>
+        </AuthProvider>
         <MetaPixel pixelId={ENV.META_PIXEL_ID} />
       </body>
     </html>

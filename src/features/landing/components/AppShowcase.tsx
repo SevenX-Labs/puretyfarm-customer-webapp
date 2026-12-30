@@ -1,8 +1,6 @@
 "use client";
 
 import { useRef, useEffect, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Section } from "@/components/ui/Section";
 import { TiltCard } from "@/components/ui/TiltCard";
 import { handleDownloadClick } from "@/lib/cta";
@@ -288,35 +286,37 @@ export function AppShowcase() {
   const headingRef = useScrollReveal<HTMLHeadingElement>({ y: 40, delay: 0.1 });
   const subtitleRef = useScrollReveal<HTMLParagraphElement>({ y: 30, delay: 0.2 });
 
-  // Phone mockups get a custom 3D-style entrance
+  // Phone mockups get a lightweight IntersectionObserver entrance
   const phonesRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = phonesRef.current;
-    if (!el) return;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
 
-    const phones = el.querySelectorAll("[data-phone]");
-    if (!phones.length) return;
-
-    gsap.set(phones, { opacity: 0, y: 80, scale: 0.85, rotateY: 15 });
-
-    const ctx = gsap.context(() => {
-      gsap.to(phones, {
-        opacity: 1,
-        y: 0,
-        scale: 1,
-        rotateY: 0,
-        duration: 1,
-        stagger: 0.2,
-        ease: "back.out(1.4)",
-        scrollTrigger: {
-          trigger: el,
-          start: "top 80%",
-          toggleActions: "play none none none",
-        },
-      });
-    });
-
-    return () => ctx.revert();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        observer.disconnect();
+        const phones = el.querySelectorAll<HTMLElement>("[data-phone]");
+        phones.forEach((phone, idx) => {
+          phone.animate?.(
+            [
+              { opacity: 0.01, transform: "translate3d(0, 48px, 0) scale(0.92)" },
+              { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+            ],
+            {
+              duration: 750,
+              delay: idx * 140,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              fill: "backwards",
+            }
+          );
+        });
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   const featuresRef = useStaggerReveal<HTMLDivElement>("[data-app-feature]", {
