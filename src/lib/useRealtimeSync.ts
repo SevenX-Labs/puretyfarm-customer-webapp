@@ -114,24 +114,29 @@ export function useRealtimeSync(
   }, [enabled, events, realtimeCtx, triggerDebouncedRefresh]);
 
   // 2. Safety-net polling timer
-  // When stream is healthy, interval is relaxed to 120s; when stream is down, uses intervalMs (~35s).
+  // Skip polling entirely while the SSE live stream is healthy; only poll as fallback when down.
   useEffect(() => {
     if (!enabled) return;
 
-    const effectiveInterval = isStreamHealthy ? 120000 : intervalMs;
-
-    const intervalId = setInterval(() => {
-      void executeRefresh();
-    }, effectiveInterval);
+    const intervalId = isStreamHealthy
+      ? null
+      : setInterval(() => {
+          void executeRefresh();
+        }, intervalMs);
 
     // Immediate revalidation triggers
     const handleRevalidate = () => {
       void executeRefresh();
     };
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        void executeRefresh();
+      }
+    };
 
     if (onFocus && typeof window !== "undefined") {
       window.addEventListener("focus", handleRevalidate);
-      document.addEventListener("visibilitychange", handleRevalidate);
+      document.addEventListener("visibilitychange", handleVisibilityChange);
       window.addEventListener("online", handleRevalidate);
       window.addEventListener(SYNC_EVENT_NAME, handleRevalidate);
 
@@ -141,10 +146,10 @@ export function useRealtimeSync(
     }
 
     return () => {
-      clearInterval(intervalId);
+      if (intervalId) clearInterval(intervalId);
       if (onFocus && typeof window !== "undefined") {
         window.removeEventListener("focus", handleRevalidate);
-        document.removeEventListener("visibilitychange", handleRevalidate);
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
         window.removeEventListener("online", handleRevalidate);
         window.removeEventListener(SYNC_EVENT_NAME, handleRevalidate);
 

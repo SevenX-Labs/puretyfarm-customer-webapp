@@ -16,7 +16,7 @@ import {
   refreshSession,
   subscribeToAuthSession,
 } from "@/lib/auth/refreshSession";
-import { clearUserCache, clearAllCache, setCacheData, getCacheData } from "@/lib/cache/swrCache";
+import { clearUserCache, clearAllCache, setCacheData, getCacheData, getScopedKey } from "@/lib/cache/swrCache";
 import { ordersApi } from "@/features/orders/api/ordersApi";
 import { walletApi } from "@/features/wallet/api/walletApi";
 import { User, OnboardingStatus } from "@/types/models";
@@ -224,19 +224,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         let profileFetchFailed = false;
         let addressesFetchFailed = false;
 
-        // Load auth, profile, addresses, active plan, and orders in parallel
-        const [authData, fetchedProfile, addresses, manageDeliveryRes, ordersRes] = await Promise.all([
+        // Fast core identity bootstrap: only 2 requests instead of blocking on all 5.
+        const [authData, fetchedProfile] = await Promise.all([
           authApi.getMe().catch(() => null),
           profileApi.getProfile().catch((): CustomerProfile | null => {
             profileFetchFailed = true;
             return null;
           }),
-          locationApi.getAddresses().catch(() => {
-            addressesFetchFailed = true;
-            return [] as CustomerAddress[];
-          }),
-          manageDeliveryApi.getManageDelivery().catch(() => null),
-          accountApi.getOrders({ limit: 5, page: 1 }).catch(() => ({ success: false, orders: [] })),
         ]);
 
         if (sessionEpochRef.current !== sessionEpoch) {
@@ -245,28 +239,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (!authData || !authData.id) return null;
 
+        const profileKey = getScopedKey(authData.id, "profile");
         const profileData =
           fetchedProfile ||
           (profileFetchFailed
-            ? getCacheData<CustomerProfile>(`profile:${authData.id}`) ?? null
+            ? getCacheData<CustomerProfile>(profileKey) ?? null
             : null);
 
         if (fetchedProfile || !profileFetchFailed) {
           setIsProfileLoaded(true);
         }
         if (fetchedProfile) {
-          setCacheData(`profile:${authData.id}`, fetchedProfile);
+          setCacheData(profileKey, fetchedProfile);
         }
 
-        const hasOrders = Boolean(ordersRes && ordersRes.orders && ordersRes.orders.length > 0);
-        const hasPendingPurchases = Boolean(
-          ordersRes &&
-          (ordersRes as any).pendingPlanPurchases &&
-          (ordersRes as any).pendingPlanPurchases.length > 0
-        );
-        const hasActivePlan = Boolean(
-          manageDeliveryRes?.activePlan || hasOrders || hasPendingPurchases
-        );
+        // Only check addresses / active plan when onboarding is not already known complete.
+        const isMarkedCompleted =
+          typeof window !== "undefined" &&
+          (window.localStorage.getItem("pf_onboarding_completed") === "true" ||
+            window.sessionStorage.getItem("pf_onboarding_completed") === "true");
+        const knownComplete =
+          isMarkedCompleted || authData.onboardingStep === "complete";
+
+        let addresses: CustomerAddress[] = [];
+        let hasActivePlan = knownComplete;
+
+        if (!knownComplete) {
+          const [addrRes, manageDeliveryRes] = await Promise.all([
+            locationApi.getAddresses().catch(() => {
+              addressesFetchFailed = true;
+              return [] as CustomerAddress[];
+            }),
+            manageDeliveryApi.getManageDelivery().catch(() => null),
+          ]);
+          if (sessionEpochRef.current !== sessionEpoch) {
+            return null;
+          }
+          addresses = addrRes;
+          hasActivePlan = Boolean(manageDeliveryRes?.activePlan);
+        }
 
         const normalized = normalizeCustomerUser(
           authData as UserDataInput,
@@ -408,7 +419,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (status === "authenticated" && tokenStorage.getAccessToken()) {
       refreshUser();
     }
-  }, { intervalMs: 35000, enabled: status === "authenticated", events: ["wallet.updated", "plan.updated"] });
+  }, { intervalMs: 120000, enabled: status === "authenticated", events: ["wallet.updated", "plan.updated"] });
 
   useEffect(
     () =>

@@ -387,11 +387,11 @@ export function useAccountData() {
     let ignore = false;
     const loadAll = async () => {
       try {
-        const [ordersRes, addressesRes, subRes] = await Promise.all([
+        const [ordersRes, addressesRes] = await Promise.all([
           accountApi.getOrders(),
           accountApi.getAddresses(),
-          accountApi.getSubscription(),
         ]);
+        const subRes = await accountApi.getSubscription(ordersRes?.orders || []);
         if (!ignore && ordersRes.success) {
           setOrders(ordersRes.orders || []);
         }

@@ -28,13 +28,13 @@ export function useDashboardData(): DashboardData {
   const cacheKey = getScopedKey(user?.id, "dashboard");
 
   const fetchDashboard = async (): Promise<DashboardPayload> => {
-    const [ordersRes, subRes, addrRes] = await Promise.all([
+    const [ordersRes, addrRes] = await Promise.all([
       accountApi.getOrders(),
-      accountApi.getSubscription(),
       accountApi.getAddresses(),
     ]);
 
     const orders = ordersRes?.orders || [];
+    const subRes = await accountApi.getSubscription(orders);
     const subscription = subRes?.subscription || null;
     const addrs = (addrRes as any)?.addresses || [];
     const defaultAddress = addrs.find((a: Address) => a.isDefault) || addrs[0] || null;

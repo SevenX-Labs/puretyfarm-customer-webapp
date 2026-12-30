@@ -3,13 +3,17 @@
 import { useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { tokenStorage } from "@/lib/auth/tokenStorage";
 import { CustomerSidebar } from "./CustomerSidebar";
 import { MobileNavigation } from "./MobileNavigation";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { status, user } = useAuth();
+  const { status } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const hasStoredToken =
+    typeof window !== "undefined" &&
+    (tokenStorage.hasAccessToken() || Boolean(tokenStorage.getRefreshToken()));
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -29,7 +33,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // to onboarding on hot refresh or page reload.
   }, [status, pathname, router]);
 
-  if (status === "loading") {
+  if (status === "loading" && !hasStoredToken) {
     return (
       <div className="min-h-screen pf-app flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
@@ -42,7 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (status !== "authenticated") {
+  if (status === "unauthenticated") {
     const path = pathname || "";
     if (path.startsWith("/payment/result") || path.startsWith("/payment/cashfree")) {
       return (

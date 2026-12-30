@@ -272,11 +272,11 @@ export const accountApi = {
     return { success: true, message: "Address deleted successfully." };
   },
 
-  async getSubscription(): Promise<SubscriptionResponse> {
+  async getSubscription(prefetchedOrders?: any[]): Promise<SubscriptionResponse> {
     try {
       const [manageRes, ordersRes] = await Promise.allSettled([
         manageDeliveryApi.getManageDelivery(),
-        ordersApi.listOrders(),
+        prefetchedOrders ? Promise.resolve({ data: prefetchedOrders }) : ordersApi.listOrders(),
       ]);
 
       const res = manageRes.status === "fulfilled" ? manageRes.value : null;

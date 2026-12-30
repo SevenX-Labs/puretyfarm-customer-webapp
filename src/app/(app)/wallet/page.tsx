@@ -161,8 +161,8 @@ function WalletContent() {
       setWallet(cached);
       setBalance(cached.balancePaise / 100);
       setWalletLoading(false);
-      if (!isCacheStale(key, 45000)) return;
     }
+    // Always confirm wallet balance with the server (never trust cache alone).
     if (!isBackground && !cached) setWalletLoading(true);
     try {
       const res = await walletApi.getWallet();

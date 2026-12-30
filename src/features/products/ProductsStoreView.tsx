@@ -17,6 +17,7 @@ import { CustomerHeader } from "@/components/pf/layout/CustomerHeader";
 import { PfBadge, PfButton, PfCard, PfEmptyState, PfSkeleton } from "@/components/pf";
 import { useAuth } from "@/context/AuthContext";
 import { useRealtimeSync } from "@/lib/useRealtimeSync";
+import { getCacheData, getScopedKey, isCacheStale, setCacheData } from "@/lib/cache/swrCache";
 import { trackInitiateCheckout, trackSearch, trackViewContent } from "@/lib/analytics/metaPixel";
 import { productsApi } from "./api/productsApi";
 import type { CustomerProductListItem } from "./types";
@@ -42,21 +43,32 @@ export function ProductsStoreView() {
 
   const loadProducts = useCallback(
     async (silent = false) => {
-      if (!silent) setLoading(true);
+      const cacheKey = getScopedKey(user?.id, `products:${debouncedSearch || "all"}`);
+      const cached = getCacheData<{ products: CustomerProductListItem[]; isVip: boolean }>(cacheKey);
+      if (cached && !silent) {
+        setProducts(cached.products);
+        setIsVip(cached.isVip);
+        setLoading(false);
+        if (!isCacheStale(cacheKey, 45000)) return;
+      }
+      if (!silent && !cached) setLoading(true);
       setError(null);
       try {
         const res = await productsApi.listProducts(debouncedSearch);
-        setProducts(res.products || []);
-        setIsVip(Boolean(res.isVip || user?.membershipType === "VIP"));
+        const nextProducts = res.products || [];
+        const nextIsVip = Boolean(res.isVip || user?.membershipType === "VIP");
+        setProducts(nextProducts);
+        setIsVip(nextIsVip);
+        setCacheData(cacheKey, { products: nextProducts, isVip: nextIsVip });
       } catch (err: any) {
-        if (!silent) {
+        if (!silent && !cached) {
           setError(err?.message || "Unable to load farm products right now.");
         }
       } finally {
         setLoading(false);
       }
     },
-    [debouncedSearch, user?.membershipType]
+    [debouncedSearch, user?.id, user?.membershipType]
   );
 
   useEffect(() => {
